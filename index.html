@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Loose Thread word game</title>
+<meta name="claude:search" content="Loose Thread is a full-screen board of random letters for iPad, phone and computer. Players hunt for words in touching letters and write them on paper, or on a handwriting pad beside the board, with an optional timer. A third mode scores words traced on the board. Letters are round sewing buttons on blue cloth. A letter-grid word-finding puzzle in the same genre as Boggle.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Loose Thread">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2138b8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+<!-- Word lists: an-array-of-english-words (MIT) and SCOWL via wordlist-english (Copyright 2000-2016 Kevin Atkinson). -->
+<style>
+:root{color-scheme:light;--blue:#2138b8;--deep:#172a92;--pink:#ffc4dc;--rose:#ff9cc3;--ink:#141d55;--red:#f0392b;--gold:#ffc928;
+--t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;background:var(--blue);color:var(--ink);font:500 17px/1.4 Fredoka,"Arial Rounded MT Bold",ui-rounded,system-ui,sans-serif;
+-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:manipulation}
+#app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,31vw,440px);grid-template-rows:minmax(0,1fr)}
+#stage{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);color:#fff;
+padding:calc(12px + var(--t)) 16px calc(16px + var(--b)) calc(16px + var(--l));
+background:repeating-linear-gradient(0deg,#0000 0 5px,#ffffff0b 5px 6px),repeating-linear-gradient(90deg,#0000 0 5px,#0000001a 5px 6px),var(--blue)}
+#strip{height:clamp(54px,9vh,88px);display:flex;align-items:center;justify-content:center;text-align:center;font-weight:600;font-size:clamp(19px,3.2vh,30px);line-height:1.15}
+#strip.word{font-size:clamp(30px,5.4vh,52px);letter-spacing:.03em}
+#strip.good{color:var(--gold)}#strip.bad{color:#ffc4dc}
+#hold{container-type:size;display:grid;place-items:center}
+#board{width:min(100cqw,100cqh);height:min(100cqw,100cqh);display:block;touch-action:none;cursor:pointer}
+#board text,#logo text{font-weight:600;text-anchor:middle;fill:var(--ink);pointer-events:none}
+#board .on .face{fill:var(--rose)}#board .hint .face{fill:#9fe6ff}
+#thread{fill:none;stroke:var(--red);stroke-width:13;stroke-linecap:round;stroke-linejoin:round}
+.shake{animation:sh .3s}@keyframes sh{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+#cover{position:absolute;inset:0;z-index:2;overflow:auto;display:grid;place-items:center;background:inherit;touch-action:pan-y;
+padding:calc(16px + var(--t)) 24px calc(16px + var(--b)) calc(24px + var(--l))}
+#cover>div{width:min(100%,620px);display:grid;gap:clamp(12px,2.4vh,26px);justify-items:center;text-align:center}
+#logo{width:100%;max-height:44vh}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+h2{margin:0;font-size:40px;line-height:1.05;font-weight:700}h3{margin:14px 0 6px;font-size:19px;font-weight:600}p{margin:0}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+legend{padding:0 0 6px;margin:auto;font-size:17px}
+button{font:inherit;font-weight:600;color:var(--ink);background:#fff;border:0;border-radius:999px;min-height:46px;padding:8px 18px;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(2px)}button:disabled{opacity:.55}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+fieldset button{background:var(--deep);color:#fff}fieldset button[aria-pressed=true]{background:var(--pink);color:var(--ink)}
+.go{background:var(--gold);font-size:22px;min-height:58px;padding:8px 34px}
+#panel{background:var(--pink);display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;
+padding:calc(16px + var(--t)) calc(18px + var(--r)) calc(16px + var(--b)) 18px}
+#stats{display:flex;align-items:center;gap:14px;justify-content:space-between}
+#stats b{display:block;font-size:clamp(34px,5vw,54px);line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+#spool{width:clamp(64px,8vw,104px);flex:none}
+#clock.low{color:#c01c10}
+#list{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+#list ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:7px}
+#list li button,#list li span{display:block;background:#fff;border-radius:999px;padding:6px 13px;min-height:0;font-weight:500;font-size:17px}
+#list li button{min-height:44px}#list li i{font-style:normal;font-weight:700;margin-left:6px}#list .x2{background:var(--gold)!important}
+#list .miss button{background:#ffe3ee}
+#ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#ctl button{padding:8px 4px;font-size:16px}
+#ctl .go{grid-column:1/-1;font-size:20px}
+@media(max-aspect-ratio:1/1){
+#app{grid-template-columns:none;grid-template-rows:min(calc(100vw + 74px + var(--t)),70%) minmax(0,1fr)}
+#stage{padding-right:calc(16px + var(--r));padding-bottom:12px}
+#panel{padding-top:12px;padding-left:calc(18px + var(--l));gap:8px}
+#stats b{font-size:34px}#spool{width:58px}
+#cover{padding-bottom:16px}}
+@media(max-height:520px),(max-width:500px){#ctl button{font-size:14px;min-height:44px}#stats b{font-size:30px}#spool{width:48px}#panel{gap:6px}}
+@media(max-width:500px){#logo{max-height:18vh}#cover{padding-left:12px;padding-right:12px}#cover>div{gap:8px}#cover legend{padding-bottom:2px}fieldset button{padding:8px 13px}}
+#bar{display:none;gap:8px;justify-content:center;padding-bottom:12px}
+#bar button{font-size:18px;min-height:50px}#tick{min-width:138px;font-variant-numeric:tabular-nums;background:var(--gold)}#tick.low{background:var(--pink);color:#a3150b}
+#pad{display:none;min-height:0;grid-template-rows:auto minmax(0,1fr);gap:10px}
+#tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#tools button{padding:8px 2px}#tools [aria-pressed=true]{background:var(--ink);color:#fff}
+#ink{width:100%;height:100%;display:block;border-radius:18px;touch-action:none;cursor:crosshair;background:repeating-linear-gradient(#fff 0 47px,#c5cdf5 47px 49px)}
+[data-view=paper] #app{grid-template:minmax(0,1fr)/minmax(0,1fr)}[data-view=paper] #panel{display:none}
+[data-view=paper] #strip,[data-view=write] #strip{display:none}[data-view=paper] #bar,[data-view=write] #bar{display:flex}
+[data-view=paper] #board,[data-view=write] #board{cursor:default}
+[data-view=paper] #stage{padding-right:calc(16px + var(--r));padding-bottom:calc(16px + var(--b))}
+[data-view=write] #app{grid-template-columns:minmax(0,1fr) 42vw}
+[data-view=write] #panel{grid-template-rows:minmax(0,1fr)}[data-view=write] #pad{display:grid}
+[data-view=write] :is(#stats,#list,#ctl){display:none}
+#extra{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+@media(min-aspect-ratio:1/1){[data-view=paper] #stage{grid-template:minmax(0,1fr)/auto minmax(0,1fr);padding-top:calc(16px + var(--t))}
+[data-view=paper] #bar{flex-direction:column;padding:0 12px 0 0}}
+@media(max-aspect-ratio:1/1){[data-view=write] #app{grid-template:min(calc(100vw + 60px + var(--t)),60%) minmax(0,1fr)/minmax(0,1fr)}}
+@media(max-width:560px){#bar{gap:5px}#bar button{font-size:15px;padding:6px 9px;min-height:46px}#tick{min-width:92px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<div id="app">
+<main id="stage"><h1>Loose Thread</h1>
+<div id="bar"></div>
+<div id="strip" role="status" aria-live="polite"></div>
+<div id="hold"><svg id="board" role="img" aria-label="Letter board"></svg></div>
+<div id="cover"><div>
+<svg id="logo" viewBox="0 0 620 250" aria-hidden="true"></svg>
+<h2 id="ptitle" hidden>Paused</h2>
+<fieldset id="modes"><legend>Find words and</legend></fieldset>
+<fieldset id="sizes"><legend>Board</legend></fieldset>
+<fieldset id="times"><legend>Time</legend></fieldset>
+<button class="go" id="start" disabled>Loading words…</button>
+<div id="extra"></div>
+<p id="note"></p>
+</div></div>
+</main>
+<aside id="panel">
+<div id="pad"><div id="tools"></div><canvas id="ink" aria-label="Writing pad"></canvas></div>
+<div id="stats"><div>Score<b id="score">0</b></div><svg id="spool" viewBox="0 0 100 100" aria-hidden="true"></svg><div>Time<b id="clock">3:00</b></div></div>
+<div id="list"></div>
+<div id="ctl"></div>
+</aside>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i),KEY='loose-thread-v1';
+const PTS=[0,0,0,10,20,40,70,110,160],pts=w=>PTS[Math.min(8,w.length)];
+const SIZES=[[4,'4 × 4'],[5,'5 × 5'],[6,'6 × 6']],TIMES=[[120,'2 min'],[180,'3 min'],[300,'5 min'],[0,'No clock']];
+const MODES=[['paper','Use pen and paper'],['write','Write on screen'],['trace','Trace for points']];
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return{}}};
+let S={phase:'board',mode:'paper',run:false,ink:[],n:4,time:180,sound:true,best:{},board:[],gold:0,found:[],left:180000,cost:0};
+let words=[],common=new Set(),answers=new Map(),path=[],hint=[],typed='',msgT=0;
+const snap=()=>({...S,run:false,phase:S.phase==='play'?'pause':S.phase});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(snap()))}catch{}};
+
+// ---------- sound ----------
+let ac;const beep=(f,d=.09,at=0)=>{if(!S.sound)return;try{ac??=new (window.AudioContext||webkitAudioContext)();if(ac.state!=='running')ac.resume();
+const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.13,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch{}};
+
+// ---------- dictionary and solver ----------
+const lower=(p,lo,hi)=>{while(lo<hi){const m=lo+hi>>1;words[m]<p?lo=m+1:hi=m}return lo};
+const near=(a,b,n)=>a!==b&&Math.abs(a%n-b%n)<2&&Math.abs((a/n|0)-(b/n|0))<2;
+const nbrs=n=>Array.from({length:n*n},(_,a)=>Array.from({length:n*n},(_,b)=>b).filter(b=>near(a,b,n)));
+function solve(board,n){const out=new Map(),N=nbrs(n),used=[],go=(i,pre,lo,hi)=>{
+  const p=pre+board[i];lo=lower(p,lo,hi);hi=lower(p+'{',lo,hi);if(lo===hi)return;
+  used.push(i);if(p.length>2&&words[lo]===p&&!out.has(p))out.set(p,[...used]);
+  for(const j of N[i])if(!used.includes(j))go(j,p,lo,hi);used.pop()};
+  board.forEach((_,i)=>go(i,'',0,words.length));return out}
+const BAG='eeeeeeeeeeeaaaaaaaaiiiiiiiooooooouuurrrrrrtttttttnnnnnnssssssslllllddddccchhhmmmpppggbbffwwyykvxjzq';
+function deal(n){let best=null,top=-1;const want=n===4?45:n===5?90:130;
+  for(let t=0;t<30&&top<want;t++){const b=[];while(b.length<n*n){const c=BAG[Math.random()*BAG.length|0];if(b.filter(x=>x[0]===c).length<n-1)b.push(c==='q'?'qu':c)}
+    const v=b.filter(c=>'aeiou'.includes(c)).length/b.length;if(v<.3||v>.46)continue;
+    const a=solve(b,n);let k=0;for(const w of a.keys())if(common.has(w))k++;if(k>top){top=k;best=[b,a]}}
+  return best||deal(n)}
+const open=()=>[...answers.keys()].filter(w=>common.has(w)&&!S.found.some(f=>f.w===w));
+function moveGold(){const o=open().filter(w=>w.length>3),p=o.length?answers.get(o[Math.random()*o.length|0]):S.board.map((_,i)=>i);
+  const q=p.filter(i=>i!==S.gold);S.gold=q[Math.random()*q.length|0]}
+
+// ---------- drawing ----------
+const btn=(x,y,r,t,gold)=>`<circle cx="${x}" cy="${y+r*.13}" r="${r}" fill="#0d1a66"/><circle class="face" cx="${x}" cy="${y}" r="${r}" fill="${gold?'#ffc928':'#fff'}"/><circle cx="${x}" cy="${y}" r="${r*.8}" fill="none" stroke="#141d55" stroke-opacity=".2" stroke-width="${r*.07}"/>`+
+  [[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b])=>`<circle cx="${x+a*r*.47}" cy="${y+b*r*.47}" r="${r*.075}" fill="#141d55" fill-opacity=".5"/>`).join('');
+const lab=t=>t==='qu'?'Qu':t.toUpperCase();
+const xy=i=>[(i%S.n)*100+58,(i/S.n|0)*100+58];
+function draw(){const w=S.n*100+16,sv=$('board');sv.setAttribute('viewBox',`0 0 ${w} ${w}`);
+  sv.innerHTML=`<rect x="4" y="4" width="${w-8}" height="${w-8}" rx="34" fill="#172a92"/><rect x="11" y="11" width="${w-22}" height="${w-22}" rx="28" fill="none" stroke="#ff9cc3" stroke-width="3" stroke-dasharray="13 9" stroke-linecap="round"/>`+
+  S.board.map((t,i)=>`<g data-i="${i}">${btn(...xy(i),40,t,S.mode==='trace'&&i===S.gold&&S.phase!=='over')}</g>`).join('')+'<polyline id="thread"/>'+
+  S.board.map((t,i)=>{const[x,y]=xy(i);return`<text x="${x}" y="${y+18}" font-size="${t.length>1?42:52}" stroke="#fff" stroke-opacity=".75" stroke-width="5" paint-order="stroke">${lab(t)}</text>`}).join('');
+  sv.setAttribute('aria-label','Letter board, rows: '+Array.from({length:S.n},(_,r)=>S.board.slice(r*S.n,r*S.n+S.n).map(lab).join(' ')).join('; '));mark()}
+function mark(){document.querySelectorAll('#board g').forEach((g,i)=>{g.classList.toggle('on',path.includes(i));g.classList.toggle('hint',hint.includes(i))});
+  const p=path.length===1?[path[0],path[0]]:path;$('thread')?.setAttribute('points',p.map(i=>xy(i).join()).join(' '))}
+function logo(){let h='';[['LOOSE',0],['THREAD',1]].forEach(([w,r])=>{const x0=310-(w.length-1)*50,ps=[...w].map((_,i)=>[x0+i*100,62+r*122+(i%2?9:-5)]);
+  h+=ps.map(p=>btn(...p,46,'',r&&p===ps[2])).join('')+`<path d="M${ps.map(p=>p.join(' ')).join('L')}${r?'q50 -60 56 40':''}" fill="none" stroke="#f0392b" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`+
+  ps.map((p,i)=>`<text x="${p[0]}" y="${p[1]+19}" font-size="54" stroke="#fff" stroke-opacity=".8" stroke-width="7" paint-order="stroke">${w[i]}</text>`).join('')});$('logo').innerHTML=h}
+let spoolAt=-1;
+function tick(){const b=$('tick');if(!b)return;const s=Math.ceil(S.left/1000),t=`${s/60|0}:${String(s%60).padStart(2,'0')}`;
+  b.textContent=!s?'Time’s up':S.run?t:(S.left<S.time*1000?'Resume ':'Start ')+t;b.className=s<=15?'low':'';b.setAttribute('aria-label',S.run?`Pause timer, ${t} left`:b.textContent+(s?' timer':''))}
+function bar(){const B=(a,t)=>`<button data-a="${a}">${t}</button>`;$('bar').innerHTML=S.phase!=='board'?'':(S.time?'<button data-a="tick" id="tick"></button>':'')+B('new','New')+B('turn','Turn')+B('mode',S.mode==='write'?'Hide pad':'Write')+B('setup','Setup');tick()}
+function clock(){tick();const s=Math.ceil(S.left/1000);$('clock').textContent=S.time?`${s/60|0}:${String(s%60).padStart(2,'0')}`:'None';$('clock').className=S.time&&s<=15&&S.phase==='play'?'low':'';
+  const f=Math.round((S.time?S.left/(S.time*1000):1)*40)/40;if(f===spoolAt)return;spoolAt=f;const w=12+f*26;
+  $('spool').innerHTML=`<rect x="38" y="16" width="24" height="68" fill="#c98a4b"/>`+(f?`<rect x="${50-w}" y="21" width="${w*2}" height="58" rx="8" fill="#f0392b"/>`+[30,39,48,57,66].map(y=>`<path d="M${52-w} ${y+3}L${48+w} ${y}" stroke="#a81d13" stroke-width="2.5"/>`).join(''):'')+
+  `<rect x="8" y="6" width="84" height="15" rx="6" fill="#e5a765"/><rect x="8" y="79" width="84" height="15" rx="6" fill="#e5a765"/><rect x="8" y="89" width="84" height="5" rx="2.5" fill="#b47a40"/>`}
+const score=()=>Math.max(0,S.found.reduce((a,f)=>a+f.p,0)-S.cost);
+function say(t,c=''){clearTimeout(msgT);$('strip').textContent=t;$('strip').className=c;if(c==='good'||c==='bad')msgT=setTimeout(rest,1500)}
+function rest(){if(S.phase==='play')say(S.found.length?'Keep sewing':'Drag across touching letters');else if(S.phase==='over')say('Tap a word to see where it was')}
+const bestKey=()=>S.n+'-'+S.time;
+const chip=(f,tap,c='')=>{const x=`${f.w}<i>${f.p}</i>`,k=f.x2?' class="x2"':'';return`<li class="${c}">${tap?`<button data-w="${f.w}"${k}>${x}</button>`:`<span${k}>${x}</span>`}</li>`};
+function panel(){$('score').textContent=score();spoolAt=-1;clock();const L=$('list'),over=S.phase==='over';
+  if(over){const m=open().sort((a,b)=>b.length-a.length||(a<b?-1:1)),b=S.best[bestKey()]||0;
+    L.innerHTML=`<h2>${S.record?'New best!':'All sewn up'}</h2><p>${S.record?`${score()} is your top score on this setup.`:`Your best on this setup is ${b}.`}</p><h3>You found ${S.found.length}</h3><ul>${S.found.map(f=>chip(f,1)).join('')}</ul>`+(m.length?`<h3>${m.length>40?`40 of the ${m.length} everyday words left`:`${m.length} everyday words left`}</h3><ul>${m.slice(0,40).map(w=>chip({w,p:pts(w)},1,'miss')).join('')}</ul>`:'')}
+  else if(S.found.length&&S.phase!=='setup')L.innerHTML=`<h3 style="margin-top:0">${S.found.length} ${S.found.length===1?'word':'words'}</h3><ul>${[...S.found].reverse().map(f=>chip(f)).join('')}</ul>`;
+  else L.innerHTML=`<h3 style="margin-top:0">How to play</h3><p>Drag through letters that touch, in any direction. Lift to sew the word. Use each button once per word, with three letters or more.</p><p style="margin-top:8px">You can also tap letters one at a time, then tap the last one again. Or type and press Enter.</p><h3>Points by length</h3><ul>${[3,4,5,6,7,8].map(n=>`<li><span>${n}${n>7?'+':''}<i>${PTS[n]}</i></span></li>`).join('')}<li><span class="x2">gold button<i>×2</i></span></li></ul>`;
+  const fs=document.fullscreenEnabled||document.webkitFullscreenEnabled,on=document.fullscreenElement||document.webkitFullscreenElement;
+  const B=(a,t,c='')=>`<button data-a="${a}" class="${c}">${t}</button>`;
+  $('ctl').innerHTML=(over?B('again','Play again','go')+B('setup','Change setup'):S.phase==='play'?B('hint','Hint −5')+B('turn','Turn board')+B('pause','Pause')+B('end','Finish'):'')+B('sound',S.sound?'Sound on':'Sound off')+(fs?B('full',on?'Exit full':'Full screen'):'')}
+function cover(){const p=S.phase,tr=S.mode==='trace';document.body.dataset.view=tr?'trace':p==='board'?S.mode:'paper';
+  $('cover').hidden=p==='play'||p==='over'||p==='board';$('modes').hidden=p==='pause';$('ptitle').hidden=p!=='pause';$('sizes').hidden=$('times').hidden=p==='pause';
+  const opt=(id,a,v)=>{$(id).querySelectorAll('button').forEach(b=>b.remove());$(id).insertAdjacentHTML('beforeend',a.map(([k,t])=>`<button id="${id}-${k}" data-k="${k}" aria-pressed="${k===v}">${t}</button>`).join(''))};
+  opt('modes',MODES,S.mode);opt('sizes',SIZES,S.n);opt('times',TIMES,S.time);
+  $('extra').innerHTML=(p==='setup'&&!tr&&S.board.length?'<button data-a="back">Back to my board</button>':'')+(tr?'':`<button data-a="sound">${S.sound?'Sound on':'Sound off'}</button>`+(document.fullscreenEnabled||document.webkitFullscreenEnabled?'<button data-a="full">Full screen</button>':''));
+  $('start').disabled=tr&&!words.length;if(!$('start').disabled){$('start').textContent=p==='pause'?'Keep playing':tr?'Start sewing':'New board';const b=S.best[bestKey()];$('note').textContent=tr&&p==='setup'&&b?`Your best here: ${b}`:''}}
+function all(){cover();bar();draw();panel();rest();fit()}
+
+// ---------- game ----------
+let lock=null;const awake=on=>{try{if(on)navigator.wakeLock?.request('screen').then(l=>S.run?lock=l:l.release()).catch(()=>{});else{lock?.release();lock=null}}catch{}};
+function run(on){S.run=on;awake(on);tick();save()}
+function fresh(){run(false);Object.assign(S,{board:deal(S.n)[0],ink:[],left:S.time*1000,phase:'board',found:[],cost:0});past=[];path=[];hint=[];all();save()}
+let sure=0;function askNew(b){if((S.run||S.ink.length)&&!sure){b.textContent='Sure?';sure=setTimeout(()=>{sure=0;bar()},2500);return}clearTimeout(sure);sure=0;fresh()}
+function start(){if(S.mode!=='trace')return fresh();if(S.phase==='pause'){S.phase='play';all();return}
+  const[b,a]=deal(S.n);answers=a;Object.assign(S,{board:b,found:[],cost:0,left:S.time*1000,phase:'play',record:false,gold:-1});path=[];hint=[];typed='';moveGold();all();save()}
+function pause(){if(S.phase!=='play')return;S.phase='pause';clear();all();save()}
+function finish(){if(S.phase!=='play')return;S.phase='over';clear();hint=[];const k=bestKey(),s=score();S.record=s>(S.best[k]||0);if(S.record)S.best[k]=s;all();$('list').scrollTop=0;save();[523,392,330].forEach((f,i)=>beep(f,.25,i*.16))}
+function clear(){path=[];typed='';mark()}
+const word=()=>path.map(i=>S.board[i]).join('');
+function show(){mark();if(path.length)say(word().toUpperCase(),'word');else rest()}
+function submit(){const w=word()||typed,p=[...path];if(!w)return;clear();
+  const no=t=>{say(t,'bad');beep(150,.16);const h=$('hold');h.classList.remove('shake');void h.offsetWidth;h.classList.add('shake')};
+  if(w.length<3)return no('Three letters or more');
+  if(S.found.some(f=>f.w===w))return no(`Already sewn ${w.toUpperCase()}`);
+  if(!p.length||!answers.has(w))return no(`${w.toUpperCase()} isn’t in the word list`);
+  const x2=p.includes(S.gold),v=pts(w)*(x2?2:1);S.found.push({w,p:v,x2});if(x2)moveGold();hint=[];draw();panel();$('list').scrollTop=0;
+  say(`${w.toUpperCase()} +${v}`,'good');[440,554,659,880].slice(0,x2?4:3).forEach((f,i)=>beep(f,.13,i*.07));save()}
+function giveHint(){const o=open();if(!o.length)return say('No everyday words left','bad');const mid=o.filter(w=>w.length>3),a=mid.length?mid:o,w=a[Math.random()*a.length|0];
+  S.cost+=5;hint=answers.get(w).slice(0,2);clear();panel();say(`${w.length} letters, starts ${hint.map(i=>S.board[i]).join('').toUpperCase()}`);save()}
+function turn(){const n=S.n,m=i=>(i%n)*n+(n-1-(i/n|0)),b=[];S.board.forEach((t,i)=>b[m(i)]=t);S.board=b;S.gold=m(S.gold);hint=hint.map(m);answers.forEach((p,w)=>answers.set(w,p.map(m)));clear();draw();rest();save()}
+
+// ---------- writing pad ----------
+const cv=$('ink'),cx=cv.getContext('2d');let past=[],tool='pen',ik=1,ip=null,cur=null,pencil=false,irect;
+const remember=()=>{past.push(S.ink.slice());if(past.length>60)past.shift()};
+function tools(){$('tools').innerHTML=['pen','eraser'].map(t=>`<button data-t="${t}" aria-pressed="${t===tool}">${t==='pen'?'Pen':'Eraser'}</button>`).join('')+'<button data-t="undo">Undo</button><button data-t="wipe">Clear</button>'}
+function line(p){cx.beginPath();cx.moveTo(p[0],p[1]);if(p.length===2)cx.lineTo(p[0]+.1,p[1]);for(let i=2;i<p.length;i+=2)cx.lineTo(p[i],p[i+1]);cx.stroke()}
+function paint(){const d=devicePixelRatio||1;cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.setTransform(d*ik,0,0,d*ik,0,0);cx.lineWidth=3.2;cx.lineCap=cx.lineJoin='round';cx.strokeStyle='#141d55';S.ink.forEach(line)}
+function fit(){const w=cv.clientWidth,h=cv.clientHeight,d=devicePixelRatio||1;if(!w||!h||ip!==null)return;cv.width=w*d;cv.height=h*d;let mx=1,my=1;for(const p of S.ink)for(let i=0;i<p.length;i+=2){mx=Math.max(mx,p[i]+6);my=Math.max(my,p[i+1]+6)}ik=Math.min(1,w/mx,h/my);paint()}
+const at=e=>[(e.clientX-irect.left)/ik,(e.clientY-irect.top)/ik].map(v=>Math.round(v*10)/10);
+function rub([x,y]){const near2=p=>{for(let i=0;i<p.length;i+=2){const a=p[i],b=p[i+1],c=p[i+2]??a,d=p[i+3]??b,l=(c-a)**2+(d-b)**2,t=l?Math.max(0,Math.min(1,((x-a)*(c-a)+(y-b)*(d-b))/l)):0;if(Math.hypot(x-a-t*(c-a),y-b-t*(d-b))<12/ik)return true}return false};
+  const k=S.ink.filter(p=>!near2(p));if(k.length<S.ink.length){if(!cur.done){remember();cur.done=true}S.ink=k;paint()}}
+cv.addEventListener('pointerdown',e=>{if(e.pointerType==='pen')pencil=true;if(ip!==null||(pencil&&e.pointerType==='touch'))return;e.preventDefault();irect=cv.getBoundingClientRect();ip=e.pointerId;try{cv.setPointerCapture(ip)}catch{}
+  if(tool==='eraser'){cur={};rub(at(e))}else{remember();cur=at(e);S.ink.push(cur);line(cur)}});
+cv.addEventListener('pointermove',e=>{if(e.pointerId!==ip)return;const c=e.getCoalescedEvents?.()||[];for(const q of c.length?c:[e]){const p=at(q);if(!Array.isArray(cur))rub(p);else{const o=cur.slice(-2);if(Math.hypot(p[0]-o[0],p[1]-o[1])<1)continue;cur.push(...p);line([...o,...p])}}});
+for(const t of['pointerup','pointercancel'])cv.addEventListener(t,e=>{if(e.pointerId!==ip)return;ip=null;cur=null;save()});
+for(const t of['touchstart','touchmove'])cv.addEventListener(t,e=>e.preventDefault(),{passive:false});
+$('tools').addEventListener('click',e=>{const t=e.target.dataset.t;if(!t)return;if(t==='undo'){if(past.length)S.ink=past.pop()}else if(t==='wipe'){if(S.ink.length){remember();S.ink=[]}}else tool=t;tools();paint();save()});
+tools();const padSize=new ResizeObserver(fit);padSize.observe(cv);
+
+// ---------- touch, pencil and mouse ----------
+const bd=$('board');let pid=null,last=null,grew=false,box;
+const pt=e=>{const k=(S.n*100+16)/box.width;return[(e.clientX-box.left)*k,(e.clientY-box.top)*k]};
+const hit=([x,y],r)=>{const c=Math.floor((x-8)/100),q=Math.floor((y-8)/100);if(c<0||q<0||c>=S.n||q>=S.n)return-1;const i=q*S.n+c,[a,b]=xy(i);return Math.hypot(x-a,y-b)<r?i:-1};
+bd.addEventListener('pointerdown',e=>{if(S.phase!=='play'||pid!==null)return;e.preventDefault();box=bd.getBoundingClientRect();last=pt(e);const i=hit(last,49);if(i<0){clear();rest();return}
+  pid=e.pointerId;try{bd.setPointerCapture(pid)}catch{}typed='';grew=false;hint=[];const k=path.indexOf(i);
+  if(k>=0&&k===path.length-1&&k>0){submit();return}
+  if(k>=0)path.length=k+1;else if(path.length&&near(path.at(-1),i,S.n))path.push(i);else path=[i];beep(300+path.length*40,.05);show()});
+bd.addEventListener('pointermove',e=>{if(e.pointerId!==pid||!path.length)return;const p=pt(e),d=Math.hypot(p[0]-last[0],p[1]-last[1]),st=Math.ceil(d/12)||1;let ch=false;
+  for(let s=1;s<=st;s++){const i=hit([last[0]+(p[0]-last[0])*s/st,last[1]+(p[1]-last[1])*s/st],37);if(i<0||i===path.at(-1))continue;
+    if(i===path.at(-2)){path.pop();ch=grew=true}else if(!path.includes(i)&&near(path.at(-1),i,S.n)){path.push(i);ch=grew=true;beep(300+path.length*40,.05)}}
+  last=p;if(ch)show()});
+bd.addEventListener('pointerup',e=>{if(e.pointerId!==pid)return;pid=null;if(grew&&S.phase==='play')path.length>1?submit():(clear(),rest())});
+bd.addEventListener('pointercancel',e=>{if(e.pointerId===pid){pid=null;clear();rest()}});
+for(const t of['touchstart','touchmove'])bd.addEventListener(t,e=>e.preventDefault(),{passive:false});
+for(const t of['gesturestart','dblclick','contextmenu'])document.addEventListener(t,e=>e.preventDefault());
+
+// ---------- keyboard ----------
+function trace(w){const N=nbrs(S.n);let best=null;const go=(i,k,p)=>{if(best?.includes(S.gold)||!w.startsWith(S.board[i],k)||p.includes(i))return;const q=[...p,i],m=k+S.board[i].length;if(m===w.length){if(!best||q.includes(S.gold))best=q;return}N[i].forEach(j=>go(j,m,q))};S.board.forEach((_,i)=>go(i,0,[]));return best||[]}
+addEventListener('keydown',e=>{if(S.phase!=='play'||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='Enter'&&(typed||path.length)){e.preventDefault();submit()}else if(e.key==='Escape'){clear();rest()}
+  else if(e.key==='Backspace'||/^[a-z]$/i.test(e.key)){e.preventDefault();typed=e.key==='Backspace'?(typed||word()).slice(0,-1):(typed+e.key.toLowerCase()).slice(0,20);path=typed?trace(typed):[];mark();typed?say(typed.toUpperCase(),'word'):rest()}});
+
+// ---------- buttons ----------
+$('modes').addEventListener('click',e=>{const k=e.target.dataset.k;if(k){S.mode=k;cover();panel();$('modes-'+k).focus({preventScroll:true});save()}});
+$('sizes').addEventListener('click',e=>{const k=e.target.dataset.k;if(k){S.n=+k;S.board=[];cover();$('sizes-'+k).focus({preventScroll:true});save()}});
+$('times').addEventListener('click',e=>{const k=e.target.dataset.k;if(k){S.time=+k;S.left=k*1000;cover();clock();$('times-'+k).focus({preventScroll:true});save()}});
+$('start').addEventListener('click',()=>{beep(440);$('start').blur();start()});
+$('list').addEventListener('click',e=>{const w=e.target.closest('[data-w]')?.dataset.w;if(w){path=answers.get(w)||[];mark();say(w.toUpperCase(),'word')}});
+const act=e=>{const a=e.target.dataset.a;if(!a)return;e.target.blur();
+  if(a==='tick'){if(!S.left)S.left=S.time*1000;beep(520);run(!S.run)}
+  if(a==='new')askNew(e.target);if(a==='back'){S.phase='board';all();save()}
+  if(a==='mode'){S.mode=S.mode==='write'?'paper':'write';all();save()}
+  if(a==='hint')giveHint();if(a==='turn')turn();if(a==='pause')pause();if(a==='end')finish();if(a==='again')start();
+  if(a==='setup'&&S.mode!=='trace'){run(false);S.phase='setup';all();save()}else if(a==='setup'){Object.assign(S,{phase:'setup',found:[],cost:0,left:S.time*1000,board:[]});clear();all();save()}
+  if(a==='sound'){S.sound=!S.sound;beep(520);panel();cover();save()}
+  if(a==='full'){const d=document,r=d.documentElement;try{const q=(d.fullscreenElement||d.webkitFullscreenElement)?(d.exitFullscreen||d.webkitExitFullscreen).call(d):(r.requestFullscreen||r.webkitRequestFullscreen).call(r);q?.catch?.(()=>say('Full screen isn’t available here','bad'))}catch{say('Full screen isn’t available here','bad')}}};
+for(const i of['ctl','bar','extra'])$(i).addEventListener('click',act);
+for(const t of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(t,panel);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else if(S.run)awake(true)});addEventListener('pagehide',()=>{pause();save()});
+
+let was=Date.now(),sec=0;
+setInterval(()=>{const now=Date.now(),dt=now-was;was=now;if(!S.time||!(S.phase==='play'||S.phase==='board'&&S.run))return;S.left=Math.max(0,S.left-dt);const s=Math.ceil(S.left/1000);if(s!==sec){sec=s;clock();if(s<=5&&s)beep(700,.05);if(s%5===0)save()}if(!S.left){if(S.phase==='board'){run(false);[523,392,330,523,392,330].forEach((f,i)=>beep(f,.3,i*.2))}else finish()}},100);
+
+// ---------- start up ----------
+async function boot(d){Object.assign(S,load(),d);S.best||={};S.run=false;logo();if(S.mode==='trace'){if(S.phase==='board')S.phase='setup';all()}else if(S.board.length){S.phase='board';all()}else fresh();
+  try{const r=await fetch('words.csv');if(!r.ok)throw 0;const rd=r.body.getReader(),parts=[];let got=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if($('start').disabled)$('start').textContent=`Loading words, ${(got/1e6).toFixed(1)} MB`}
+    const w=[];for(const l of (await new Blob(parts).text()).split('\n').slice(1)){const[a,c]=l.trim().split(',');if(a){w.push(a);if(c)common.add(a)}}words=w;
+    if(S.mode==='trace'){if(S.board.length)answers=solve(S.board,S.n);all()}}
+  catch{if(S.mode!=='trace')return;$('start').textContent='Words didn’t load';$('note').textContent='Check your connection, then reload the page.'}}
+const hot=window.claude?.hot;hot?.snapshot(snap);hot?.ready?hot.ready(boot):boot(hot?.data??{});
+}
+</script></body></html>
