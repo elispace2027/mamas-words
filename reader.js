@@ -19,7 +19,7 @@ const PageReader = (() => {
         while (st.length) { const j = st.pop(), X = j % w, Y = j / w | 0; pts.push([X, Y]); sum += g[j]; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = X + dx, b = Y + dy, q = b * w + a; if (a >= 0 && b >= 0 && a < w && b < h && !seen[q] && g[q] > level) { seen[q] = 1; st.push(q); } } }
         if (pts.length < g.length * .03) continue; const H = hull(pts), A = area(H) || 1, solid = pts.length / A, mean = sum / pts.length;
         const s = solid ** 3 * Math.sqrt(pts.length) * mean; if (solid > .7 && (!pick || s > pick.s)) pick = { s, H, A, mean }; } }
-    if (!pick || pick.A > w * h * .86) return null;
+    if (!pick || pick.A > w * h * .93) return null;
     let on = 0, os = 0; for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) if (!inside(pick.H, q, y)) { on++; os += g[y * w + q]; }
     if (!on || os / on > pick.mean * .72) return null;   // surroundings nearly as bright: just an evenly lit page
     // Pull the outline in a little so the paper's own edge is not mistaken for writing.
@@ -41,10 +41,11 @@ const PageReader = (() => {
     for (let i = 0; i < g.length; i++) g[i] = .3 * p[i * 4] + .59 * p[i * 4 + 1] + .11 * p[i * 4 + 2];
     for (let y = 0; y < h; y++) { let row = 0; for (let q = 0; q < w; q++) { row += g[y * w + q]; I[(y + 1) * W + q + 1] = I[y * W + q + 1] + row; } }
     const R = Math.max(12, Math.round(Math.max(w, h) / 40)), soft = new Uint8Array(w * h), bin = new Uint8Array(w * h);
+    const some = []; for (let i = 0; i < g.length; i += 97) some.push(g[i]); some.sort((q, b) => q - b); const page = Math.max(60, Math.min(230, some[some.length * .7 | 0]));   // how bright the paper is
     for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) {
       const a = Math.max(0, q - R), b = Math.min(w, q + R), t = Math.max(0, y - R), u = Math.min(h, y + R);
       const m = (I[u * W + b] - I[t * W + b] - I[u * W + a] + I[t * W + a]) / ((b - a) * (u - t)), i = y * w + q;
-      soft[i] = Math.max(0, Math.min(255, 255 - (.93 - g[i] / m) * (paper ? 230 : Math.min(230, m)) * 5));   // on a found page, judge ink relative to the paper, so dim photos work too
+      soft[i] = Math.max(0, Math.min(255, 255 - (.93 - g[i] / m) * (paper ? 230 : Math.min(230, m * 230 / page)) * 5));   // judge ink relative to the paper, so dim photos work too
        bin[i] = soft[i] < 128 ? 1 : 0;
     }
     if (paper) { const H = paper.map(([a, b]) => [(a - X0) * k, (b - Y0) * k]); for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) if (bin[y * w + q] | (soft[y * w + q] < 255) && !inside(H, q, y)) { bin[y * w + q] = 0; soft[y * w + q] = 255; } }
@@ -76,8 +77,8 @@ const PageReader = (() => {
         for (let dy = -1; dy < 2; dy++) for (let dx = -1; dx < 2; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const q = Y * w + X; if (bin[q] && !seen[q]) { seen[q] = id; stack.push(q); } } }
       out.push({ a, b, c, d, n, id, ids: [id] }); }
     // Pen strokes fade, so let each piece grow along its own fainter ink, without joining a neighbour.
-    const by = new Map(out.map(o => [o.id, o])); let edge = []; for (let i = 0; i < seen.length; i++) if (seen[i]) edge.push(i);
-    while (edge.length) { const next = []; for (const j of edge) { const x = j % w, y = j / w | 0, o = by.get(seen[j]); for (let dy = -1; dy < 2; dy++) for (let dx = -1; dx < 2; dx++) { const X = x + dx, Y = y + dy, q = Y * w + X; if (X < 0 || Y < 0 || X >= w || Y >= h || seen[q] || soft[q] >= 205) continue;
+    const by = new Map(out.map(o => [o.id, o])), touch = P.touch = new Set(); let edge = []; for (let i = 0; i < seen.length; i++) if (seen[i]) edge.push(i);
+    while (edge.length) { const next = []; for (const j of edge) { const x = j % w, y = j / w | 0, o = by.get(seen[j]); for (let dy = -1; dy < 2; dy++) for (let dx = -1; dx < 2; dx++) { const X = x + dx, Y = y + dy, q = Y * w + X; if (X < 0 || Y < 0 || X >= w || Y >= h || soft[q] >= 205) continue; if (seen[q]) { if (seen[q] !== seen[j]) touch.add(Math.min(seen[q], seen[j]) * 1e6 + Math.max(seen[q], seen[j])); continue; }
       seen[q] = seen[j]; next.push(q); if (o && o.n > 12) { o.a = Math.min(o.a, X); o.b = Math.min(o.b, Y); o.c = Math.max(o.c, X); o.d = Math.max(o.d, Y); } } } edge = next; }
     P.label = seen; return out;
   }
@@ -88,6 +89,13 @@ const PageReader = (() => {
     const tall = L.filter(p => p.n > 40).map(p => p.d - p.b + 1).sort((x, y) => x - y); if (!tall.length) return [];
     const total = tall.reduce((s, v) => s + v, 0); let run = 0, H = tall[0]; for (const v of tall) { run += v; if (run >= total / 2) { H = v; break; } }
     L = L.filter(p => Math.max(p.d - p.b, p.c - p.a) > H * .12 && !(p.d - p.b > H * 4));
+    // A faded stroke comes apart in pieces that touch through faint ink: put small ones back on their letter.
+    { const by = new Map(L.map(p => [p.id, p])), size = p => Math.max(p.d - p.b, p.c - p.a), via = new Map(), pairs = [];
+      for (const t of P.touch) { const u = Math.floor(t / 1e6), v = t % 1e6, a = by.has(u), b = by.has(v); if (a && b) pairs.push([u, v, 0]); else if (a !== b) { const s = a ? v : u; if (!via.has(s)) via.set(s, []); via.get(s).push(a ? u : v); } }
+      for (const [s, near] of via) for (let i = 1; i < near.length; i++) pairs.push([near[0], near[i], s]);   // two pieces joined by a speck
+      for (const [u, v, speck] of pairs) { let p = by.get(u), q = by.get(v); if (p === q) continue; if (p.n < q.n) [p, q] = [q, p];
+        if (size(q) > H * 1.4 || Math.max(p.d, q.d) - Math.min(p.b, q.b) > H * 1.9) continue;
+        p.a = Math.min(p.a, q.a); p.b = Math.min(p.b, q.b); p.c = Math.max(p.c, q.c); p.d = Math.max(p.d, q.d); p.n += q.n; p.ids = p.ids.concat(q.ids); for (const i of q.ids) by.set(i, p); if (speck) p.ids.push(speck); L.splice(L.indexOf(q), 1); } }
     let G = L.map(p => ({ ...p, parts: 1 }));
     const gap = H * .62;
     for (let again = true; again;) { again = false; G.sort((x, y) => x.a - y.a);
