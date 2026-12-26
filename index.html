@@ -170,6 +170,8 @@ const MODES=[['paper','Use pen and paper'],['write','Write on screen'],['type','
 const RULES=[['three','3-letter words'],['c','City names'],['n','Country names'],['p','First names']],KIND={c:'city',n:'country',p:'first name'};
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return{}}};
 let S={phase:'board',mode:'paper',run:false,ink:[],size:null,pages:[],pg:0,rules:{three:true,c:false,n:false,p:false},endAt:0,round:0,done:false,sheets:{},pid:'',name:'',list:'',n:4,time:180,sound:true,best:{},board:[],gold:0,found:[],left:180000,cost:0};
+// Set while someone has opened an invite link: they can only join, never set up or start.
+let invited='';const linkCode=()=>/^#join-([a-z]{5})$/i.exec(location.hash)?.[1]?.toUpperCase()||'';
 let words=[],dictList=[],dict=new Set(),names=new Map(),wordsFor='',room=null,joining='',counting=0,common=new Set(),answers=new Map(),path=[],hint=[],typed='',msgT=0;
 const snap=()=>({...S,run:false,phase:S.phase==='play'&&!S.endAt?'pause':S.phase});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(snap()))}catch{}};
@@ -238,10 +240,10 @@ function panel(){$('score').textContent=score();spoolAt=-1;clock();const L=$('li
   const B=(a,t,c='')=>`<button data-a="${a}" class="${c}">${t}</button>`;
   $('ctl').innerHTML=(over?B('again',room?'Next round':'Play again','go')+(room?B('check','Everyone’s words'):'')+(room?'':B('setup','Change setup')):S.phase==='play'?B('hint','Hint −5')+B('turn','Turn board')+(S.endAt?'':B('pause','Pause'))+B('end','Finish'):'')+B('sound',S.sound?'Sound on':'Sound off')+(fs?B('full',on?'Exit full':'Full screen'):'')}
 function cover(){const p=S.phase,tr=S.mode==='trace';$('logo').style.display=room&&innerWidth>innerHeight?'none':'';document.body.dataset.view=tr?'trace':p==='board'?S.mode:'paper';
-  $('cover').hidden=p==='play'||p==='over'||p==='board';$('modes').hidden=p==='pause';$('ptitle').hidden=p!=='pause';const guest=room&&!room.host;$('sizes').hidden=$('times').hidden=$('rules').hidden=p==='pause'||guest;$('group').hidden=p==='pause';
+  $('cover').hidden=p==='play'||p==='over'||p==='board';$('modes').hidden=p==='pause';$('ptitle').hidden=p!=='pause';const guest=room?!room.host:!!invited;$('modes').hidden=p==='pause'||guest;$('sizes').hidden=$('times').hidden=$('rules').hidden=p==='pause'||guest;$('group').hidden=p==='pause';
   const opt=(id,a,v)=>{$(id).querySelectorAll('button').forEach(b=>b.remove());$(id).insertAdjacentHTML('beforeend',a.map(([k,t])=>`<button id="${id}-${k}" data-k="${k}" aria-pressed="${k===v}">${t}</button>`).join(''))};
   opt('modes',MODES,S.mode);opt('sizes',SIZES,S.n);opt('times',TIMES,S.time);opt('rules',RULES,null);RULES.forEach(([k])=>$('rules-'+k).setAttribute('aria-pressed',!!S.rules[k]));
-  $('extra').innerHTML=(p==='setup'&&!tr&&S.board.length&&!counting?'<button data-a="back">Back to my board</button>':'')+(tr?'':`<button data-a="sound">${S.sound?'Sound on':'Sound off'}</button>`+(document.fullscreenEnabled||document.webkitFullscreenEnabled?'<button data-a="full">Full screen</button>':''));
+  $('extra').innerHTML=(p==='setup'&&!tr&&S.board.length&&!counting&&!(invited&&!room)?'<button data-a="back">Back to my board</button>':'')+(tr?'':`<button data-a="sound">${S.sound?'Sound on':'Sound off'}</button>`+(document.fullscreenEnabled||document.webkitFullscreenEnabled?'<button data-a="full">Full screen</button>':''));
   $('start').hidden=!!guest;$('start').disabled=!words.length&&!room?.failed;if(!$('start').disabled){$('start').textContent=p==='pause'?'Keep playing':room?'Start for everyone':'Start';const b=S.best[bestKey()];$('note').textContent=tr&&p==='setup'&&b?`Your best here: ${b}`:''}}
 function all(){group();cover();bar();draw();panel();rest();fit()}
 
@@ -250,15 +252,15 @@ let lock=null;const awake=on=>{try{if(on)navigator.wakeLock?.request('screen').t
 function run(on){S.run=on;awake(on);tick();save()}
 const cleanName=v=>String(v||'').replace(/\s+/g,' ').trim().slice(0,14);
 // Everyone, alone or in a group, starts through here: count down, then show the board.
-function begin(g){clearInterval(counting);S.n=g.n;S.time=g.time;S.rules=g.rules;useRules();S.run=false;path=[];hint=[];$('check').hidden=true;
+function begin(g){clearInterval(counting);S.n=g.n;S.time=g.time;S.rules=g.rules;if(MODES.some(m=>m[0]===g.mode))S.mode=g.mode;useRules();S.run=false;path=[];hint=[];$('check').hidden=true;
   let c=3;const el=$('count');el.hidden=false;el.textContent=c;beep(440);const t0=Date.now();
   counting=setInterval(()=>{const k=3-Math.floor((Date.now()-t0)/1000);if(k>0){if(k!==c){c=k;el.textContent=c;beep(440)}return}
     clearInterval(counting);counting=0;el.hidden=true;beep(880,.3);past=[];typed='';
     Object.assign(S,{board:g.board,ink:[],size:null,pages:[],pg:0,list:'',round:g.id,done:false,sheets:{},found:[],cost:0,gold:-1,record:false,left:g.time*1000,endAt:g.group&&g.time?t0+3000+g.time*1000:0});$('list2').value='';dropShot();
     if(S.mode==='trace'){answers=solve(S.board,S.n);S.phase='play';moveGold()}else{S.phase='board';S.run=!!S.time;awake(S.run)}
     $('def').hidden=true;typed2();all();save();tellReady();if(S.mode==='type')$('tw').focus()},50)}
-function start(){if(S.phase==='pause'){S.phase='play';all();return}if(counting||(room&&!room.host)||!words.length)return;
-  const g={n:S.n,time:S.time,rules:{...S.rules},board:deal(S.n)[0],group:!!room,id:Date.now()};if(room)cast({t:'start',g});begin(g)}
+function start(){if(S.phase==='pause'){S.phase='play';all();return}if(counting||(room?!room.host:invited)||!words.length)return;
+  const g={mode:S.mode,n:S.n,time:S.time,rules:{...S.rules},board:deal(S.n)[0],group:!!room,id:Date.now()};if(room)cast({t:'start',g});begin(g)}
 function pause(){if(S.phase!=='play'||S.endAt)return;S.phase='pause';clear();all();save()}
 function finish(){if(S.phase!=='play')return;S.phase='over';S.list=S.found.map(f=>f.w).join('\n');clear();hint=[];const k=bestKey(),s=score();S.record=s>(S.best[k]||0);if(S.record)S.best[k]=s;all();$('list').scrollTop=0;save();sendWords();[523,392,330].forEach((f,i)=>beep(f,.25,i*.16))}
 function clear(){path=[];typed='';mark()}
@@ -433,10 +435,10 @@ let shareT=0;const shareSheets=()=>{const m={t:'sheets',round:S.round,sheets:S.s
 const keepRoom=()=>{try{room?sessionStorage.setItem(RKEY,JSON.stringify({code:room.code,host:room.host})):sessionStorage.removeItem(RKEY)}catch{}};
 const cast=m=>{let far=false;for(const c of room.conns)if(c.far)far=true;else if(c.open)c.send(m);if(far)room.relay.send('all',m)};
 const roster=()=>[{name:S.name||'Host',ready:inLobby(),host:true},...room.conns.filter(c=>c.open&&c.who).map(c=>({name:c.who,ready:!!c.ready}))];
-function info(){if(!room?.host)return;room.players=roster();cast({t:'info',players:room.players,n:S.n,time:S.time,rules:S.rules});group()}
+function info(){if(!room?.host)return;room.players=roster();cast({t:'info',players:room.players,mode:S.mode,n:S.n,time:S.time,rules:S.rules});group()}
 const toHost=m=>{if(room.far)room.relay.send('host',m);else if(room.conn?.open)room.conn.send(m)};
 function tellReady(){if(!room)return;if(room.host)info();else toHost({t:'me',pid:S.pid,name:S.name,ready:inLobby()})}
-function leave(t=''){const o=room;room=null;joining=t;clearTimeout(o?.timer);clearTimeout(o?.slow);if(o?.far||o?.conns?.some(c=>c.far))o.relay?.bye(o.host?'all':'host');o?.peer?.destroy();setTimeout(()=>o?.relay?.stop(),400);S.endAt=0;keepRoom();if(location.hash)history.replaceState(null,'',location.pathname);cover();group()}
+function leave(t='',keep=false){if(!keep)invited='';const o=room;room=null;joining=t;clearTimeout(o?.timer);clearTimeout(o?.slow);if(o?.far||o?.conns?.some(c=>c.far))o.relay?.bye(o.host?'all':'host');o?.peer?.destroy();setTimeout(()=>o?.relay?.stop(),400);S.endAt=0;keepRoom();if(location.hash)history.replaceState(null,'',location.pathname);cover();group()}
 const okRules=x=>Object.fromEntries(RULES.map(([k])=>[k,!!x?.[k]]));
 function okGame(g){return g&&[4,5,6].includes(g.n)&&TIMES.some(t=>t[0]===g.time)&&Array.isArray(g.board)&&g.board.length===g.n*g.n&&g.board.every(c=>typeof c==='string'&&/^([a-z]|qu)$/.test(c))}
 const netFail=()=>'Couldn’t connect. Check your internet and try again.';
@@ -462,13 +464,13 @@ function host(code,tries=0){
 // What a player does with a message from the host.
 function fromHost(me,m){if(room!==me||!m)return;
   if(m.t==='info'){clearTimeout(me.timer);me.live=true;if(me.state){me.state='';keepRoom();if(location.hash)history.replaceState(null,'',location.pathname+location.search);sendWords()}
-    me.players=(Array.isArray(m.players)?m.players:[]).slice(0,41).map(p=>({name:cleanName(p?.name),ready:!!p?.ready,host:!!p?.host}));me.cfg={n:+m.n,time:+m.time,rules:okRules(m.rules)};group()}
+    me.players=(Array.isArray(m.players)?m.players:[]).slice(0,41).map(p=>({name:cleanName(p?.name),ready:!!p?.ready,host:!!p?.host}));me.cfg={mode:MODES.find(x=>x[0]===m.mode)?.[1]||'',n:+m.n,time:+m.time,rules:okRules(m.rules)};group()}
   if(m.t==='start'&&okGame(m.g)&&+m.g.id!==me.last){me.last=+m.g.id;begin({...m.g,rules:okRules(m.g.rules),group:true,id:+m.g.id||Date.now()})}
   if(m.t==='bye')leave('The host closed the game.');
   if(m.t==='sheets'&&m.round===S.round&&roundOver()&&m.sheets&&typeof m.sheets==='object'){for(const[id,p]of Object.entries(m.sheets).slice(0,41))if(/^[a-z0-9]{8,20}$/.test(id)&&id!==S.pid)S.sheets[id]={name:cleanName(p?.name)||'Player',words:okWords(p?.words)};if(!$('check').hidden)everyone();save()}}
 function join(code,again=0){
   const me=room={host:false,code,players:room?.players||[],state:again?'Reconnecting…':'Joining…',last:S.round};group();cover();
-  me.timer=setTimeout(()=>{if(room===me&&!me.live)leave(`There’s no open game with the code ${code}. Check the code, and that the host’s page is open.`)},again?45000:20000);
+  me.timer=setTimeout(()=>{if(room===me&&!me.live)leave(`There’s no open game with the code ${code}. Check the code, and that the host’s page is open.`,true)},again?45000:20000);
   const far=()=>{if(room!==me||me.far||me.conn?.open)return;me.far=true;me.relay=relay(code,S.pid,(from,m)=>{if(from==='host')fromHost(me,m)},()=>{if(room===me&&me.far)tellReady()});
     const again=setInterval(()=>{if(room!==me||me.live)return clearInterval(again);tellReady()},4000)};
   me.slow=setTimeout(far,window.Peer?5000:0);if(!window.Peer)return;
@@ -480,24 +482,25 @@ function join(code,again=0){
 const link=()=>location.href.split('#')[0]+'#join-'+room.code;
 function group(){const el=$('group');if(el.contains(document.activeElement)&&/INPUT/.test(document.activeElement.tagName)&&!room)return;
   const nm=`<input id="me" maxlength="14" autocomplete="off" placeholder="Your name" aria-label="Your name" value="${esc(S.name)}">`;
-  if(!room){const c=/^#join-([a-z]{5})$/i.exec(location.hash)?.[1]?.toUpperCase()||'';
-    el.innerHTML=(joining?`<p role="alert">${esc(joining)}</p>`:c?'<p>You’re invited to a game. Add your name and join.</p>':'')+`<div class="row">${nm}<input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Code" aria-label="Game code" value="${c}"><button data-g="join"${c?' style="background:var(--gold)"':''}>Join game</button><button data-g="host">Invite players</button></div>`;return}
+  if(!room){const c=invited;
+    el.innerHTML=(joining?`<p role="alert">${esc(joining)}</p>`:c?'<p style="font-size:22px;font-weight:600">You’re invited to a game. Type your name to join.</p>':'')+`<div class="row">${nm}<input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Code" aria-label="Game code" value="${c}"${c?' hidden':''}><button data-g="join"${c?' style="background:var(--gold)"':''}>Join game</button>${c?'':'<button data-g="host">Invite players</button>'}</div>`+(c?'<p>The host picks the settings and starts the game.</p>':'');return}
   const cf=room.cfg,w=room.players.filter(p=>!p.ready).length;
   el.innerHTML=(room.state?`<p>${room.state}</p>`:`<p>${room.host?'Players join with this code or your invite link':'You’re in. The board appears when the host presses Start.'}</p>`)+`<div id="gcode">${room.code}</div><ul id="who" class="row">${room.players.map(p=>`<li class="${p.ready?'':'busy'}">${esc(p.name)}${p.host?' (host)':''}${p.ready?'':', still busy'}</li>`).join('')}</ul>`+
-    (cf&&!room.host?`<p>${cf.n} × ${cf.n}, ${TIMES.find(t=>t[0]===cf.time)?.[1]||''}. ${cf.rules.three?'3 letters or more':'4 letters or more'}${['c','n','p'].filter(k=>cf.rules[k]).map(k=>', '+RULES.find(r=>r[0]===k)[1].toLowerCase()).join('')}.</p>`:'')+
+    (cf&&!room.host?`<p>Host’s settings: ${cf.mode?cf.mode.toLowerCase()+', ':''}${cf.n} × ${cf.n}, ${TIMES.find(t=>t[0]===cf.time)?.[1]||''}. ${cf.rules.three?'3 letters or more':'4 letters or more'}${['c','n','p'].filter(k=>cf.rules[k]).map(k=>', '+RULES.find(r=>r[0]===k)[1].toLowerCase()).join('')}.</p>`:'')+
     `<div class="row">${room.host?'<button data-g="share">Send invite</button>':''}<button data-g="leave">${room.host?'Close group':'Leave'}</button></div>`}
 $('group').addEventListener('input',e=>{if(e.target.id==='me'){S.name=cleanName(e.target.value);save()}});
 $('group').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')$('group').querySelector('[data-g=join]').click()});
 $('group').addEventListener('click',async e=>{const g=e.target.dataset.g;if(!g)return;joining='';e.target.blur();beep(440);
   if(g==='host')host();if(g==='leave')leave();
-  if(g==='join'){const c=$('code').value.toUpperCase().replace(/[^A-Z]/g,'');if(c.length!==5){joining='Type the 5-letter code from the host.';return group()}join(c)}
+  if(g==='join'){const c=$('code').value.toUpperCase().replace(/[^A-Z]/g,'');if(c.length!==5){joining='Type the 5-letter code from the host.';return group()}
+    if(!S.name){joining='Type your name first, so the host can see you’ve joined.';group();return $('me').focus()}join(c)}
   if(g==='share'){const url=link();if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:'Loose Thread',text:`Join my word game. Code ${room.code}`,url})}catch(x){if(x.name==='AbortError')return}
     try{await navigator.clipboard.writeText(url);e.target.textContent='Link copied'}catch{e.target.textContent='Share the code above'}}});
 addEventListener('pagehide',()=>{if(room?.far)room.relay.bye('host')});addEventListener('pageshow',e=>{if(e.persisted&&room)tellReady()});
-addEventListener('hashchange',()=>{if(!room){group()}});
+addEventListener('hashchange',()=>{const c=linkCode();if(!c||room)return;invited=c;joining='';run(false);S.phase='setup';$('check').hidden=true;all();save()});
 
 // ---------- buttons ----------
-$('modes').addEventListener('click',e=>{const k=e.target.dataset.k;if(k){S.mode=k;cover();panel();typed2();$('modes-'+k).focus({preventScroll:true});save()}});
+$('modes').addEventListener('click',e=>{const k=e.target.dataset.k;if(k){S.mode=k;cover();panel();typed2();info();$('modes-'+k).focus({preventScroll:true});save()}});
 $('rules').addEventListener('click',e=>{const k=e.target.dataset.k;if(k){S.rules={...S.rules,[k]:!S.rules[k]};S.board=[];cover();panel();$('rules-'+k).focus({preventScroll:true});save();info()}});
 $('sizes').addEventListener('click',e=>{const k=e.target.dataset.k;if(k){S.n=+k;S.board=[];cover();$('sizes-'+k).focus({preventScroll:true});save();info()}});
 $('times').addEventListener('click',e=>{const k=e.target.dataset.k;if(k){S.time=+k;S.left=k*1000;S.endAt=0;S.run=false;cover();clock();$('times-'+k).focus({preventScroll:true});save();info()}});
@@ -521,7 +524,7 @@ let was=Date.now(),sec=0;
 setInterval(()=>{const now=Date.now(),dt=now-was;was=now;if(!S.time||!(S.phase==='play'||S.phase==='board'&&S.run))return;S.left=Math.max(0,S.endAt?S.endAt-Date.now():S.left-dt);const s=Math.ceil(S.left/1000);if(s!==sec){sec=s;clock();if(s<=5&&s)beep(700,.05);if(s%5===0)save()}if(!S.left){if(S.phase==='board'){run(false);bar();typed2();sendWords();[523,392,330,523,392,330].forEach((f,i)=>beep(f,.3,i*.2))}else finish()}},100);
 
 // ---------- start up ----------
-async function boot(d){Object.assign(S,load(),d);S.best||={};S.run=false;S.rules=okRules(S.rules);S.sheets||={};if(!Array.isArray(S.pages))S.pages=[];S.pg=Math.max(0,S.pg|0);if(!/^[a-z0-9]{8,20}$/.test(S.pid))S.pid=Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>(v%36).toString(36)).join('');if(S.endAt&&S.phase==='board'){S.left=Math.max(0,S.endAt-Date.now());S.run=S.left>0}
+async function boot(d){Object.assign(S,load(),d);S.best||={};S.run=false;invited=linkCode();S.rules=okRules(S.rules);S.sheets||={};if(!Array.isArray(S.pages))S.pages=[];S.pg=Math.max(0,S.pg|0);if(!/^[a-z0-9]{8,20}$/.test(S.pid))S.pid=Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>(v%36).toString(36)).join('');if(S.endAt&&S.phase==='board'){S.left=Math.max(0,S.endAt-Date.now());S.run=S.left>0}
   logo();if(!S.board.length||location.hash.startsWith('#join-'))S.phase='setup';else if(S.mode!=='trace'&&S.phase!=='setup')S.phase='board';all();
   try{const q=JSON.parse(sessionStorage.getItem(RKEY));if(q&&/^[A-Z]{5}$/.test(q.code))q.host?host(q.code):join(q.code,1)}catch{}
   try{const nl=fetch('names.csv').then(r=>r.ok?r.text():'').catch(()=>'');const r=await fetch('words.csv');if(!r.ok)throw 0;const rd=r.body.getReader(),parts=[];let got=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if($('start').disabled)$('start').textContent=`Loading words, ${(got/1e6).toFixed(1)} MB`}
