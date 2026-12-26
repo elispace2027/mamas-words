@@ -107,6 +107,16 @@ padding:calc(18px + var(--t)) calc(20px + var(--r)) calc(24px + var(--b)) calc(2
 [data-view=paper] #bar{flex-direction:column;padding:0 12px 0 0}}
 @media(max-aspect-ratio:1/1){:is([data-view=write],[data-view=type]) #app{grid-template:min(calc(100vw + 60px + var(--t)),60%) minmax(0,1fr)/minmax(0,1fr)}}
 @media(max-width:560px){#bar{gap:5px}#bar button{font-size:15px;padding:6px 9px;min-height:46px}#tick{min-width:92px}}
+#asks:not(:empty){display:grid;gap:10px;margin-bottom:18px}#asks h3{margin:0}.ask{background:#fff;border-radius:18px;padding:12px;display:grid;gap:8px}
+.ask img{height:52px;max-width:100%;object-fit:contain;object-position:left;border-radius:8px;justify-self:start}.ask .row button{background:var(--gold)}.ask .row .plain{background:var(--pink)}
+@media(max-width:600px),(max-height:520px){#start{position:sticky;bottom:0;z-index:1;box-shadow:0 4px 0 #0d1a66}}
+.kbd #bar button:not(#tick){display:none}.kbd #bar button{min-height:40px!important}
+@media(max-width:600px) and (max-aspect-ratio:1/1){:is([data-view=write],[data-view=type]) #app{grid-template-rows:44% minmax(0,1fr)}.kbd[data-view=type] #app{grid-template-rows:62% minmax(0,1fr)}
+#stage{padding-left:calc(10px + var(--l));padding-right:calc(10px + var(--r))}#panel{padding:10px 12px calc(10px + var(--b))}#bar{padding-bottom:8px}#tools button,#pages button{min-height:44px;font-size:16px}
+#check{padding-left:14px;padding-right:14px}#check h2{font-size:30px}#gcode{font-size:36px}}
+@media(max-height:520px) and (min-aspect-ratio:1/1){#stage,[data-view=paper] #stage{padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}[data-view=paper] #bar{gap:6px;justify-content:center}#bar button{min-height:44px;font-size:15px;padding:4px 12px}#tick{min-width:96px}#bar{padding-bottom:6px;gap:5px}
+:is([data-view=write],[data-view=type]) #app{grid-template-columns:minmax(0,1fr) 52vw}#pad,#typer{gap:6px}#panel{padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#tools button,#pages button{min-height:44px;padding:4px 10px}#strip{height:40px;font-size:18px}#strip.word{font-size:26px}
+#logo{max-height:34vh}#def{max-height:80vh}#check textarea{min-height:110px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
 <div id="app">
@@ -144,11 +154,13 @@ padding:calc(18px + var(--t)) calc(20px + var(--r)) calc(24px + var(--b)) calc(2
 <textarea id="list2" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="One word per line"></textarea>
 <img id="shot" alt="Your photo" hidden>
 </div>
-<div><div id="result"></div><div id="every"></div></div>
+<div><div id="asks"></div><div id="result"></div><div id="every"></div></div>
 </div></section>
 <section id="def" role="dialog" aria-label="Dictionary" hidden></section>
 <div id="count" role="status" hidden></div>
 <script src="lib/peerjs.min.js"></script>
+<script src="lib/nostr.min.js"></script>
+<script src="reader.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),KEY='loose-thread-v1';
@@ -269,7 +281,7 @@ const remember=()=>{past.push(S.ink.slice());if(past.length>60)past.shift()};
 function tools(){$('tools').innerHTML=['pen','eraser'].map(t=>`<button data-t="${t}" aria-pressed="${t===tool}">${t==='pen'?'Pen':'Eraser'}</button>`).join('')+'<button data-t="undo">Undo</button><button data-t="wipe">Clear</button>'}
 function line(p){cx.beginPath();cx.moveTo(p[0],p[1]);if(p.length===2)cx.lineTo(p[0]+.1,p[1]);for(let i=2;i<p.length;i+=2)cx.lineTo(p[i],p[i+1]);cx.stroke()}
 // A page keeps the size it had when first written on, so ink stays on its lines when the iPad turns.
-const ROW=52,here=()=>S.size||{w:cv.clientWidth,h:cv.clientHeight},grid=z=>{const c=z.w>600?2:1,n=Math.max(1,Math.floor((z.h-6)/ROW));return{c,n,all:c*n}};
+const ROW=52,PAGES=5,here=()=>S.size||{w:cv.clientWidth,h:cv.clientHeight},grid=z=>{const c=z.w>600?2:1,n=Math.max(1,Math.floor((z.h-6)/ROW));return{c,n,all:c*n}};
 let ox=0;const pageAt=i=>i===S.pg?{ink:S.ink,size:S.size}:S.pages[i],pageCount=()=>Math.max(S.pages.length,S.pg+1);
 const hasInk=()=>Array.from({length:pageCount()},(_,i)=>pageAt(i)).some(p=>p?.ink.length);
 function paint(){const d=devicePixelRatio||1,z=here(),g=grid(z);cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.setTransform(d*ik,0,0,d*ik,d*ox,0);
@@ -277,9 +289,9 @@ function paint(){const d=devicePixelRatio||1,z=here(),g=grid(z);cx.setTransform(
   cx.font='600 19px Fredoka,system-ui,sans-serif';cx.textAlign='right';cx.fillStyle='#4a58ad';cx.strokeStyle='#c5cdf5';cx.lineWidth=2;
   for(let c=0;c<g.c;c++)for(let i=0;i<g.n;i++){const x=c*z.w/g.c,y=(i+1)*ROW;cx.fillText(n++,x+38,y-9);cx.beginPath();cx.moveTo(x+46,y);cx.lineTo(x+z.w/g.c-12,y);cx.stroke()}
   cx.lineWidth=3.2;cx.lineCap=cx.lineJoin='round';cx.strokeStyle='#141d55';S.ink.forEach(line);
-  $('pages').innerHTML=`<button data-p="-1"${S.pg?'':' disabled'}>Back</button><span>Page ${S.pg+1} of ${pageCount()}</span><button data-p="1">${S.pg+1<pageCount()?'Next page':'New page'}</button>`}
+  $('pages').innerHTML=`<button data-p="-1"${S.pg?'':' disabled'}>Back</button><span>Page ${S.pg+1} of ${PAGES}</span><button data-p="1"${S.pg+1>=PAGES?' disabled':''}>Next page</button>`}
 function fit(){const w=cv.clientWidth,h=cv.clientHeight,d=devicePixelRatio||1;if(!w||!h||ip!==null)return;cv.width=w*d;cv.height=h*d;if(S.ink.length)S.size||={w,h};const z=here();ik=Math.min(w/z.w,h/z.h);ox=(w-z.w*ik)/2;paint()}
-function goPage(k){const to=S.pg+k;if(to<0||to>=30)return;if(to>=pageCount()&&!S.ink.length)return;S.pages[S.pg]={ink:S.ink,size:S.size};S.pg=to;const p=S.pages[to];S.ink=p?.ink||[];S.size=p?.size||null;past=[];fit();save()}
+function goPage(k){const to=S.pg+k;if(to<0||to>=PAGES)return;S.pages[S.pg]={ink:S.ink,size:S.size};S.pg=to;const p=S.pages[to];S.ink=p?.ink||[];S.size=p?.size||null;past=[];fit();save()}
 $('pages').addEventListener('click',e=>{const k=+e.target.dataset.p;if(k&&ip===null)goPage(k)});
 const at=e=>[(e.clientX-irect.left-ox)/ik,(e.clientY-irect.top)/ik].map(v=>Math.round(v*10)/10);
 function rub([x,y]){const near2=p=>{for(let i=0;i<p.length;i+=2){const a=p[i],b=p[i+1],c=p[i+2]??a,d=p[i+3]??b,l=(c-a)**2+(d-b)**2,t=l?Math.max(0,Math.min(1,((x-a)*(c-a)+(y-b)*(d-b))/l)):0;if(Math.hypot(x-a-t*(c-a),y-b-t*(d-b))<12/ik)return true}return false};
@@ -353,7 +365,7 @@ $('tform').addEventListener('submit',e=>{e.preventDefault();const w=lineWords($(
   S.list=[S.list.trim(),w].filter(Boolean).join('\n');const x=classify(w);$('tmsg').textContent=x.s==='good'?`${w}, ${x.p} points`:`${w}: ${x.why}`;beep(x.s==='good'?660:150,.14);typed2();$('typed').scrollTop=0;save();sendWords()});
 $('typed').addEventListener('click',e=>{const w=e.target.dataset.del;if(!w)return;S.list=wordsIn(S.list).filter(x=>x!==w).join('\n');typed2();save();sendWords()});
 // Keep the board in sight above the on-screen keyboard.
-const vv=window.visualViewport,squeeze=()=>{const on=document.activeElement===$('tw')&&vv.height<innerHeight-80;$('app').style.height=on?vv.height+'px':'';$('app').style.transform=on&&vv.offsetTop?`translateY(${vv.offsetTop}px)`:''};
+const vv=window.visualViewport,squeeze=()=>{const on=document.activeElement===$('tw')&&vv.height<innerHeight-80;$('app').style.height=on?vv.height+'px':'';$('app').style.transform=on&&vv.offsetTop?`translateY(${vv.offsetTop}px)`:'';document.body.classList.toggle('kbd',on)};
 if(vv)for(const t of['resize','scroll'])vv.addEventListener(t,squeeze);$('tw').addEventListener('blur',()=>setTimeout(squeeze,50));
 
 // ---------- dictionary look-up ----------
@@ -371,73 +383,100 @@ $('result').addEventListener('click',e=>{const{from,to}=e.target.dataset;if(!fro
 function addWords(a){const have=new Set($('list2').value.toLowerCase().match(/[a-z]+/g)||[]),n=[...new Set(a)].filter(w=>!have.has(w));$('list2').value=S.list=[$('list2').value.trim(),...n].filter(Boolean).join('\n');judge();save();sendWords();return n.length}
 
 // ---------- reading handwriting, all on this device ----------
-let reader=null,busy=false,shotUrl='';
-function dropShot(){if(shotUrl)URL.revokeObjectURL(shotUrl);shotUrl='';$('shot').hidden=true;$('shot').removeAttribute('src')}
+let busy=false,shotUrl='',asks=[];
+function dropShot(){if(shotUrl)URL.revokeObjectURL(shotUrl);shotUrl='';$('shot').hidden=true;$('shot').removeAttribute('src');asks=[];showAsks()}
 const note=t=>$('ocr').textContent=t;
-const script=u=>new Promise((ok,no)=>{const x=document.createElement('script');x.src=u;x.onload=ok;x.onerror=no;document.head.append(x)});
-const getReader=()=>reader??=(async()=>{note('Getting the handwriting reader. The first time is about 7 MB.');if(!window.Tesseract)await script('lib/tesseract.min.js');const b=new URL('lib/',location.href).href;
-  return Tesseract.createWorker('eng',1,{workerPath:b+'worker.min.js',corePath:b,langPath:b.slice(0,-1),workerBlobURL:false,logger:m=>{if(m.status==='recognizing text')note(`Reading your words, ${Math.round(m.progress*100)}%`)}})})().catch(e=>{reader=null;throw e});
-async function read(c,psm){if(busy)return;busy=true;$('snapbtn').disabled=$('readpad').disabled=true;
-  try{const w=await getReader();await w.setParameters({tessedit_pageseg_mode:psm,tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'});note('Reading your words');
-    let text='';for(const k of c)text+=' '+(await w.recognize(k)).data.text;const a=(text.toLowerCase().match(/[a-z]+/g)||[]).filter(x=>x.length>1),n=addWords(a);
-    note(a.length?`Read ${a.length} ${a.length===1?'word':'words'}, ${n} new. Check them against your page and fix any it misread.`:'No words found. Try a closer, brighter photo, or type them in. On iPad you can also tap in the box and choose Scan Text.')}
+async function read(pics,clean=false){if(busy)return;busy=true;$('snapbtn').disabled=$('readpad').disabled=true;
+  try{note('Getting the handwriting reader');await PageReader.load('lib/handwriting.bin');judge();const words=[...onBoard.keys()],found=[];
+    for(const[i,p]of pics.entries())found.push(...await PageReader.read(p,p.naturalWidth||p.width,p.naturalHeight||p.height,{words,clean,common:w=>common.has(w),known:w=>dict.has(w)||named(w).length>0,progress:v=>note(`Reading your words, ${Math.round((i+v)/pics.length*100)}%`)}));
+    const n=addWords(found.filter(f=>f.word).map(f=>f.word));asks=found.filter(f=>f.ask||f.word!==f.read);showAsks();const q=found.filter(f=>f.ask).length;
+    note(found.length?`Read ${found.length} ${found.length===1?'word':'words'}, ${n} new.${q?` ${q} could be more than one word, so please choose.`:' Compare them with your page and fix any it misread.'}`:'No words found. Try a closer, brighter photo, or type them in.')}
   catch{note('The reader couldn’t load or open that picture. Check your connection and try again, or type your words.')}
   busy=false;$('snapbtn').disabled=$('readpad').disabled=false}
-// Shadows and coloured paper become plain white; ink becomes black.
-function flatten(img){const k=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.round(img.naturalWidth*k),h=Math.round(img.naturalHeight*k),c=document.createElement('canvas');c.width=w;c.height=h;
-  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);const d=x.getImageData(0,0,w,h),p=d.data,g=new Float32Array(w*h),I=new Float64Array((w+1)*(h+1)),W=w+1;
-  for(let i=0;i<g.length;i++)g[i]=.3*p[i*4]+.59*p[i*4+1]+.11*p[i*4+2];
-  for(let y=0;y<h;y++){let row=0;for(let q=0;q<w;q++){row+=g[y*w+q];I[(y+1)*W+q+1]=I[y*W+q+1]+row}}
-  const R=Math.max(12,Math.round(Math.max(w,h)/40));
-  for(let y=0;y<h;y++)for(let q=0;q<w;q++){const a=Math.max(0,q-R),b=Math.min(w,q+R),t=Math.max(0,y-R),u=Math.min(h,y+R),m=(I[u*W+b]-I[t*W+b]-I[u*W+a]+I[t*W+a])/((b-a)*(u-t)),i=y*w+q,v=Math.max(0,Math.min(255,255-(m*.93-g[i])*5));p[i*4]=p[i*4+1]=p[i*4+2]=v;p[i*4+3]=255}
-  x.putImageData(d,0,0);return c}
+function showAsks(){const q=asks.map((a,i)=>[a,i]).filter(x=>x[0].ask),f=asks.map((a,i)=>[a,i]).filter(x=>!x[0].ask&&!x[0].done);
+  const opt=(a,i)=>[...new Set([...(a.ask||[a.word]),a.read])].map(w=>`<button data-pick="${i}" data-w="${w}">${w}${dict.has(w)||named(w).length?'':' (not a word)'}</button>`).join('');
+  $('asks').innerHTML=(q.length?'<h3>Did you mean…?</h3>'+q.map(([a,i])=>`<div class="ask"><img src="${a.pic}" alt="Your handwriting"><div class="row">${opt(a,i)}<button class="plain" data-pick="${i}" data-w="">Skip</button></div></div>`).join(''):'')+
+    (f.length?'<h3>Unclear writing, matched to your board</h3>'+f.map(([a,i])=>`<div class="ask"><img src="${a.pic}" alt="Your handwriting"><div class="row"><span>Read as <b>${a.word}</b></span><button class="plain" data-undo="${i}">Not that</button></div></div>`).join(''):'')}
+$('asks').addEventListener('click',e=>{const{pick,w,undo}=e.target.dataset;if(pick!==undefined){asks[pick]={done:true};if(w)addWords([w]);showAsks()}
+  if(undo!==undefined){const a=asks[undo];$('list2').value=S.list=$('list2').value.split('\n').filter(l=>l.trim().toLowerCase()!==a.word).join('\n');a.ask=[a.word];showAsks();judge();save();sendWords()}});
 $('snapbtn').addEventListener('click',()=>$('photo').click());
-$('photo').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;dropShot();shotUrl=URL.createObjectURL(f);const i=$('shot');i.onload=()=>{i.hidden=false;read([flatten(i)],'11')};i.onerror=()=>note('That picture couldn’t be opened. Try a JPEG or PNG photo.');i.src=shotUrl});
+$('photo').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;dropShot();shotUrl=URL.createObjectURL(f);const i=$('shot');i.onload=()=>{i.hidden=false;read([i])};i.onerror=()=>note('That picture couldn’t be opened. Try a JPEG or PNG photo.');i.src=shotUrl});
 function inkPicture(ink){let a=1e9,b=1e9,c=0,d=0;for(const p of ink)for(let i=0;i<p.length;i+=2){a=Math.min(a,p[i]);b=Math.min(b,p[i+1]);c=Math.max(c,p[i]);d=Math.max(d,p[i+1])}
   const k=2,m=30,v=document.createElement('canvas');v.width=(c-a+m*2)*k;v.height=(d-b+m*2)*k;const x=v.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,v.width,v.height);x.setTransform(k,0,0,k,(m-a)*k,(m-b)*k);x.lineWidth=3.6;x.lineCap=x.lineJoin='round';x.strokeStyle='#000';
   for(const p of ink){x.beginPath();x.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)x.lineTo(p[i],p[i+1]);x.stroke()}return v}
-$('readpad').addEventListener('click',()=>read(Array.from({length:pageCount()},(_,i)=>pageAt(i)).filter(p=>p?.ink.length).map(p=>inkPicture(p.ink)),'6'));
+$('readpad').addEventListener('click',()=>read(Array.from({length:pageCount()},(_,i)=>pageAt(i)).filter(p=>p?.ink.length).map(p=>inkPicture(p.ink)),true));
 
-// ---------- group games: devices talk to the host directly ----------
+// ---------- group games ----------
+// Devices link up directly when they can. Where a network blocks that, messages go through
+// public Nostr relays over the same secure port as every website, so any working connection will do.
+const RELAYS=window.RELAY_URLS||['wss://relay.damus.io','wss://nos.lol','wss://relay.primal.net'],NKIND=24737;
+function relay(code,me,onMsg,onUp){const topic='loose-thread-'+code.toLowerCase(),parts=new Map(),seen=new Set(),socks=new Map(),key=Nostr.generateSecretKey();let dead=false;
+  const got=ev=>{if(seen.has(ev.id)||ev.kind!==NKIND||!ev.tags?.some(t=>t[0]==='t'&&t[1]===topic))return;seen.add(ev.id);
+    let p;try{p=JSON.parse(ev.content)}catch{return}if(!p||p.f===me||(p.t!==me&&p.t!=='all')||typeof p.d!=='string'||!(p.n>0&&p.n<=40))return;
+    const k=p.f+p.x,a=parts.get(k)||[];a[p.i|0]=p.d;if(a.filter(z=>z!==undefined).length<p.n){parts.set(k,a);return}parts.delete(k);try{onMsg(String(p.f),JSON.parse(a.join('')))}catch{}};
+  const open=(u,wait=1000)=>{if(dead)return;let ws;try{ws=new WebSocket(u)}catch{return}socks.set(u,ws);
+    ws.onopen=()=>{wait=1000;ws.send(JSON.stringify(['REQ','g',{kinds:[NKIND],'#t':[topic],since:Math.floor(Date.now()/1000)-60}]));onUp()};
+    ws.onmessage=e=>{try{const m=JSON.parse(e.data);if(m[0]==='EVENT')got(m[2])}catch{}};ws.onclose=()=>{if(!dead)setTimeout(()=>open(u,Math.min(wait*2,20000)),wait)}};
+  RELAYS.forEach(u=>open(u));
+  return{send(to,m){const t=JSON.stringify(m),n=Math.ceil(t.length/2500),x=Math.random().toString(36).slice(2,8);for(let i=0;i<n;i++){const ev=JSON.stringify(['EVENT',Nostr.finalizeEvent({kind:NKIND,created_at:Math.floor(Date.now()/1000),tags:[['t',topic]],content:JSON.stringify({f:me,t:to,x,i,n,d:t.slice(i*2500,i*2500+2500)})},key)]);
+      for(const w of socks.values())if(w.readyState===1)w.send(ev)}},
+    bye(to){this.send(to,{t:'bye'})},stop(){dead=true;for(const w of socks.values())w.close()}}}
 const ABC='ABCDEFGHJKMNPQRSTUVWXYZ',PRE='loose-thread-game-',RKEY='loose-thread-room';
 const inLobby=()=>S.phase==='setup'&&!counting;
 // Words travel only after a player's own round is over, and the host passes them on only to players who are also done.
-let sendT=0;function sendWords(now){clearTimeout(sendT);if(!S.round||!roundOver())return;if(!now){sendT=setTimeout(()=>sendWords(1),400);return}
+let sendT=0;function sendWords(now){clearTimeout(sendT);if(!S.round||!roundOver())return;if(!now){sendT=setTimeout(()=>sendWords(1),room?.far?1500:400);return}
   const m={t:'words',round:S.round,pid:S.pid,name:S.name||(room?.host?'Host':'Player'),words:wordsIn(S.list)};S.sheets[S.pid]={name:m.name,words:m.words};
-  if(room?.host)shareSheets();else if(room?.conn?.open)room.conn.send(m);if(!$('check').hidden)everyone();save()}
+  if(room?.host)shareSheets();else if(room)toHost(m);if(!$('check').hidden)everyone();save()}
 const okWords=a=>(Array.isArray(a)?a:[]).filter(w=>typeof w==='string'&&/^[a-z]{1,30}$/.test(w)).slice(0,400);
-const shareSheets=()=>{for(const c of room.conns)if(c.open&&c.done===S.round)c.send({t:'sheets',round:S.round,sheets:S.sheets})};
+let shareT=0;const shareSheets=()=>{const m={t:'sheets',round:S.round,sheets:S.sheets};for(const c of room.conns)if(!c.far&&c.open&&c.done===S.round)c.send(m);
+  clearTimeout(shareT);shareT=setTimeout(()=>{if(room?.host&&room.conns.some(c=>c.far&&c.done===S.round))room.relay.send('all',{t:'sheets',round:S.round,sheets:S.sheets})},1200)};
 const keepRoom=()=>{try{room?sessionStorage.setItem(RKEY,JSON.stringify({code:room.code,host:room.host})):sessionStorage.removeItem(RKEY)}catch{}};
-const cast=m=>{for(const c of room.conns)if(c.open)c.send(m)};
+const cast=m=>{let far=false;for(const c of room.conns)if(c.far)far=true;else if(c.open)c.send(m);if(far)room.relay.send('all',m)};
 const roster=()=>[{name:S.name||'Host',ready:inLobby(),host:true},...room.conns.filter(c=>c.open&&c.who).map(c=>({name:c.who,ready:!!c.ready}))];
 function info(){if(!room?.host)return;room.players=roster();cast({t:'info',players:room.players,n:S.n,time:S.time,rules:S.rules});group()}
-function tellReady(){if(!room)return;if(room.host)info();else if(room.conn?.open)room.conn.send({t:'me',name:S.name,ready:inLobby()})}
-function leave(t=''){const o=room;room=null;joining=t;clearTimeout(o?.timer);o?.peer?.destroy();S.endAt=0;keepRoom();if(location.hash)history.replaceState(null,'',location.pathname);cover();group()}
+const toHost=m=>{if(room.far)room.relay.send('host',m);else if(room.conn?.open)room.conn.send(m)};
+function tellReady(){if(!room)return;if(room.host)info();else toHost({t:'me',pid:S.pid,name:S.name,ready:inLobby()})}
+function leave(t=''){const o=room;room=null;joining=t;clearTimeout(o?.timer);clearTimeout(o?.slow);if(o?.far||o?.conns?.some(c=>c.far))o.relay?.bye(o.host?'all':'host');o?.peer?.destroy();setTimeout(()=>o?.relay?.stop(),400);S.endAt=0;keepRoom();if(location.hash)history.replaceState(null,'',location.pathname);cover();group()}
 const okRules=x=>Object.fromEntries(RULES.map(([k])=>[k,!!x?.[k]]));
 function okGame(g){return g&&[4,5,6].includes(g.n)&&TIMES.some(t=>t[0]===g.time)&&Array.isArray(g.board)&&g.board.length===g.n*g.n&&g.board.every(c=>typeof c==='string'&&/^([a-z]|qu)$/.test(c))}
-const netFail=()=>'Couldn’t reach the group service. Check your internet and try again.';
-function host(code,tries=0){if(!window.Peer){joining=netFail();return group()}
-  code||=Array.from(crypto.getRandomValues(new Uint8Array(5)),v=>ABC[v%ABC.length]).join('');
-  const me=room={host:true,code,conns:[],players:[],state:'Opening your game…'};group();cover();const peer=me.peer=new Peer(PRE+code,window.PEER_OPTS);
-  peer.on('open',()=>{if(room!==me)return;me.state='';keepRoom();info()});
-  peer.on('connection',c=>{if(me.conns.length>=40)return c.close();me.conns.push(c);
-    c.on('data',m=>{if(room!==me)return;if(m?.t==='words'&&m.round===S.round&&/^[a-z0-9]{8,20}$/.test(m.pid)&&m.pid!==S.pid&&(S.sheets[m.pid]||Object.keys(S.sheets).length<41)){c.done=S.round;S.sheets[m.pid]={name:cleanName(m.name)||'Player',words:okWords(m.words)};shareSheets();if(!$('check').hidden)everyone();save();return}
-      if(m?.t!=='me')return;c.who=cleanName(m.name)||'Player';c.ready=!!m.ready;info()});
-    const gone=()=>{me.conns=me.conns.filter(x=>x!==c);if(room===me)info()};c.on('close',gone);c.on('error',gone)});
-  peer.on('disconnected',()=>{if(room===me)me.timer=setTimeout(()=>{if(room===me&&!peer.destroyed)try{peer.reconnect()}catch{}},2000)});
-  peer.on('error',e=>{if(room!==me)return;if(e.type==='unavailable-id'){peer.destroy();if(tries<8){me.state='Reopening your game…';group();me.timer=setTimeout(()=>room===me&&host(code,tries+1),3000)}else host()}
-    else if(me.state)leave(netFail())})}
-function join(code,again=0){if(!window.Peer){joining=netFail();return group()}
-  const me=room={host:false,code,players:room?.players||[],state:again?'Reconnecting…':'Joining…'};group();cover();const peer=me.peer=new Peer(window.PEER_OPTS);let done=false;
-  const retry=t=>{if(room!==me||done)return;done=true;clearTimeout(me.timer);peer.destroy();if(again<10&&(again||me.live)){me.state='Reconnecting…';group();me.timer=setTimeout(()=>room===me&&join(code,again+1),3000)}else leave(t)};
-  me.timer=setTimeout(()=>retry('Couldn’t connect to that game. Being on the same Wi-Fi as the host can help.'),15000);
-  peer.on('open',()=>{if(room!==me)return;const c=me.conn=peer.connect(PRE+code,{reliable:true});
-    c.on('open',()=>{clearTimeout(me.timer);me.live=true;me.state='';if(location.hash)history.replaceState(null,'',location.pathname+location.search);again=0;keepRoom();tellReady();sendWords();group()});
-    c.on('data',m=>{if(room!==me)return;if(m?.t==='info'){me.players=(Array.isArray(m.players)?m.players:[]).slice(0,41).map(p=>({name:cleanName(p?.name),ready:!!p?.ready,host:!!p?.host}));me.cfg={n:+m.n,time:+m.time,rules:okRules(m.rules)};group()}
-      if(m?.t==='start'&&okGame(m.g))begin({...m.g,rules:okRules(m.g.rules),group:true,id:+m.g.id||Date.now()});
-      if(m?.t==='sheets'&&m.round===S.round&&roundOver()&&m.sheets&&typeof m.sheets==='object'){for(const[id,p]of Object.entries(m.sheets).slice(0,41))if(/^[a-z0-9]{8,20}$/.test(id)&&id!==S.pid)S.sheets[id]={name:cleanName(p?.name)||'Player',words:okWords(p?.words)};if(!$('check').hidden)everyone();save()}});
-    c.on('close',()=>retry('The host closed the game.'));c.on('error',()=>retry('The connection was lost.'))});
-  peer.on('error',e=>{if(e.type==='peer-unavailable'&&!again){done=true;clearTimeout(me.timer);if(room===me)leave(`There’s no open game with the code ${code}.`)}else if(!me.live||e.type==='peer-unavailable')retry(e.type==='peer-unavailable'?'The host closed the game.':netFail())})}
+const netFail=()=>'Couldn’t connect. Check your internet and try again.';
+// What the host does with a message, whichever way it came.
+function fromPlayer(me,c,m){if(room!==me||!m)return;
+  if(m.t==='words'&&m.round===S.round&&/^[a-z0-9]{8,20}$/.test(m.pid)&&m.pid!==S.pid&&(S.sheets[m.pid]||Object.keys(S.sheets).length<41)){c.done=S.round;S.sheets[m.pid]={name:cleanName(m.name)||'Player',words:okWords(m.words)};shareSheets();if(!$('check').hidden)everyone();save();return}
+  if(m.t==='bye'){me.conns=me.conns.filter(x=>x!==c);return info()}
+  if(m.t!=='me')return;const pid=/^[a-z0-9]{8,20}$/.test(m.pid)?m.pid:'';if(pid)me.conns=me.conns.filter(x=>x===c||x.pid!==pid||(x.far||x.close?.(),false));if(!me.conns.includes(c))me.conns.push(c);
+  c.pid=pid;c.who=cleanName(m.name)||'Player';c.ready=!!m.ready;info()}
+function host(code,tries=0){
+  const own=code;code||=Array.from(crypto.getRandomValues(new Uint8Array(5)),v=>ABC[v%ABC.length]).join('');
+  const me=room={host:true,code,conns:[],players:[],state:'Opening your game…'};group();cover();
+  const up=()=>{if(room!==me||!me.state)return;me.state='';clearTimeout(me.timer);keepRoom();info()};
+  me.timer=setTimeout(()=>{if(room===me&&me.state)leave(netFail())},20000);
+  me.relay=relay(code,'host',(from,m)=>{if(!/^[a-z0-9]{8,20}$/.test(from))return;let c=me.conns.find(x=>x.far===from);if(!c){if(me.conns.length>=40||m?.t==='bye')return;c={far:from,open:true};me.conns.push(c)}fromPlayer(me,c,m)},up);
+  if(!window.Peer)return;let peer;const go=n=>{peer=me.peer=new Peer(PRE+code,window.PEER_OPTS);
+    peer.on('open',up);
+    peer.on('connection',c=>{if(me.conns.length>=40)return c.close();me.conns.push(c);c.on('data',m=>fromPlayer(me,c,m));
+      const gone=()=>{const had=me.conns.includes(c);me.conns=me.conns.filter(x=>x!==c);if(had&&room===me)info()};c.on('close',gone);c.on('error',gone)});
+    const p=peer;peer.on('disconnected',()=>{setTimeout(()=>{if(room===me&&me.peer===p&&!p.destroyed)try{p.reconnect()}catch{}},2000)});
+    // After a reload the old name can linger for a few seconds. The relay covers any other failure.
+    peer.on('error',e=>{if(room!==me||e.type!=='unavailable-id')return;p.destroy();if(n<10)setTimeout(()=>room===me&&go(n+1),3000)})};go(0)}
+// What a player does with a message from the host.
+function fromHost(me,m){if(room!==me||!m)return;
+  if(m.t==='info'){clearTimeout(me.timer);me.live=true;if(me.state){me.state='';keepRoom();if(location.hash)history.replaceState(null,'',location.pathname+location.search);sendWords()}
+    me.players=(Array.isArray(m.players)?m.players:[]).slice(0,41).map(p=>({name:cleanName(p?.name),ready:!!p?.ready,host:!!p?.host}));me.cfg={n:+m.n,time:+m.time,rules:okRules(m.rules)};group()}
+  if(m.t==='start'&&okGame(m.g)&&+m.g.id!==me.last){me.last=+m.g.id;begin({...m.g,rules:okRules(m.g.rules),group:true,id:+m.g.id||Date.now()})}
+  if(m.t==='bye')leave('The host closed the game.');
+  if(m.t==='sheets'&&m.round===S.round&&roundOver()&&m.sheets&&typeof m.sheets==='object'){for(const[id,p]of Object.entries(m.sheets).slice(0,41))if(/^[a-z0-9]{8,20}$/.test(id)&&id!==S.pid)S.sheets[id]={name:cleanName(p?.name)||'Player',words:okWords(p?.words)};if(!$('check').hidden)everyone();save()}}
+function join(code,again=0){
+  const me=room={host:false,code,players:room?.players||[],state:again?'Reconnecting…':'Joining…',last:S.round};group();cover();
+  me.timer=setTimeout(()=>{if(room===me&&!me.live)leave(`There’s no open game with the code ${code}. Check the code, and that the host’s page is open.`)},again?45000:20000);
+  const far=()=>{if(room!==me||me.far||me.conn?.open)return;me.far=true;me.relay=relay(code,S.pid,(from,m)=>{if(from==='host')fromHost(me,m)},()=>{if(room===me&&me.far)tellReady()});
+    const again=setInterval(()=>{if(room!==me||me.live)return clearInterval(again);tellReady()},4000)};
+  me.slow=setTimeout(far,window.Peer?5000:0);if(!window.Peer)return;
+  let n=0;const go=()=>{if(room!==me||me.far)return;const peer=me.peer=new Peer(window.PEER_OPTS);
+    const lost=()=>{if(room!==me||me.far||me.peer!==peer)return;me.peer=null;peer.destroy();if(me.live){me.state='Reconnecting…';me.conn=null;group();clearTimeout(me.slow);me.slow=setTimeout(far,6000);if(n++<20)setTimeout(go,2000)}else far()};
+    peer.on('open',()=>{if(room!==me||me.far)return;const c=me.conn=peer.connect(PRE+code,{reliable:true});
+      c.on('open',()=>{if(room!==me)return;if(me.far){c.close();return}clearTimeout(me.slow);tellReady()});c.on('data',m=>fromHost(me,m));c.on('close',lost);c.on('error',lost)});
+    peer.on('error',lost)};go()}
 const link=()=>location.href.split('#')[0]+'#join-'+room.code;
 function group(){const el=$('group');if(el.contains(document.activeElement)&&/INPUT/.test(document.activeElement.tagName)&&!room)return;
   const nm=`<input id="me" maxlength="14" autocomplete="off" placeholder="Your name" aria-label="Your name" value="${esc(S.name)}">`;
@@ -454,6 +493,7 @@ $('group').addEventListener('click',async e=>{const g=e.target.dataset.g;if(!g)r
   if(g==='join'){const c=$('code').value.toUpperCase().replace(/[^A-Z]/g,'');if(c.length!==5){joining='Type the 5-letter code from the host.';return group()}join(c)}
   if(g==='share'){const url=link();if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:'Loose Thread',text:`Join my word game. Code ${room.code}`,url})}catch(x){if(x.name==='AbortError')return}
     try{await navigator.clipboard.writeText(url);e.target.textContent='Link copied'}catch{e.target.textContent='Share the code above'}}});
+addEventListener('pagehide',()=>{if(room?.far)room.relay.bye('host')});addEventListener('pageshow',e=>{if(e.persisted&&room)tellReady()});
 addEventListener('hashchange',()=>{if(!room){group()}});
 
 // ---------- buttons ----------

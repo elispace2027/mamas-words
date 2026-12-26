@@ -4,9 +4,10 @@ Loose Thread is a full-screen word-finding game for iPad, phone and computer. Th
 
 ## Features
 
-- Record words on paper, on a numbered writing pad with extra pages, by typing, or by tracing them for points
+- Record words on paper, on a numbered five-page writing pad, by typing, or by tracing them for points
 - Group games: the host shares a code or link, and everyone's board appears together when the host presses Start
-- Check words from a photo, the writing pad or typing; non-words are flagged in red
+- Check words from a photo, the writing pad or typing; non-words are flagged in red, and unclear writing is matched to the board or asked about
+- Works on iPad, iPhone and other phones, and computers
 - House rules: allow or block 3-letter words, city names, country names and first names
 - See everyone's words after the round, and look up any word on Wiktionary
 
@@ -15,12 +16,13 @@ Loose Thread is a full-screen word-finding game for iPad, phone and computer. Th
 - `index.html`: the whole game
 - `words.csv`: the word list, with everyday words marked `1`
 - `names.csv`: city (`c`), country (`n`) and first (`p`) names
-- `lib/`: PeerJS for group games and Tesseract for reading handwriting, with their licenses
+- `reader.js` and `lib/handwriting.bin`: finds handwritten words in a picture and reads them with a small neural network, trained for this game on words drawn in open-licensed handwriting fonts
+- `lib/`: PeerJS and nostr-tools for group games, with their licenses
 - `word-list-licenses/`: notices for the word and name lists
 
 ## How it connects
 
-Group games use the free public PeerJS service to introduce devices, which then talk to each other directly. The host's page must stay open. Photos are read on the device and are not uploaded. Looking up a word sends that word to Wiktionary.
+Group games use the free public PeerJS service to introduce devices, which then talk to each other directly. If a network blocks that, messages go through public Nostr relays instead (`relay.damus.io`, `nos.lol`, `relay.primal.net`). Those messages carry player names, boards and word lists, and are not private. The host's page must stay open. Photos are read on the device and are not uploaded. Looking up a word sends that word to Wiktionary.
 
 ## Run it
 
