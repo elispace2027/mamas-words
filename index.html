@@ -128,11 +128,13 @@ padding:calc(18px + var(--t)) calc(20px + var(--r)) calc(24px + var(--b)) calc(2
 #group .board :is(th,td){border-color:#ffffff33}#group .board{max-width:420px}
 #final{position:fixed;inset:0;z-index:5;overflow:auto;background:var(--pink);touch-action:pan-y;padding:calc(24px + var(--t)) calc(20px + var(--r)) calc(24px + var(--b)) calc(20px + var(--l))}
 #final>div{max-width:720px;margin:auto;display:grid;gap:16px}#final .wide{overflow-x:auto;touch-action:pan-x pan-y;background:#fff;border-radius:20px;padding:8px 12px}#final .row{justify-content:flex-start}
-@media(max-width:600px) and (max-aspect-ratio:1/1){
+/* With the keyboard up: just the board, the clock and the word being typed. */
+.kbd[data-view=type] #bar{display:none}.kbd[data-view=type] #stage{padding:calc(6px + var(--t)) 6px 6px;grid-template-rows:minmax(0,1fr)}.kbd #tclock{display:grid;place-items:center;min-width:58px;background:var(--gold);border-radius:14px;font-variant-numeric:tabular-nums}
+@media(max-aspect-ratio:1/1){
 [data-view=type] #app,.kbd[data-view=type] #app{grid-template-rows:minmax(0,1fr) auto}[data-view=type] #panel{padding:8px 10px calc(10px + var(--b))}[data-view=type] #stage{padding-bottom:8px}
 [data-view=type] #pad{display:none}#typer{grid-template-rows:auto auto;gap:6px}#tline{order:-1;min-height:34px}#typed{display:none}#seelist{display:block;flex:none;min-height:34px;padding:4px 14px;font-size:15px;position:relative}#seelist::after{content:"";position:absolute;inset:-6px}
 #tmsg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kbd[data-view=type] #bar{display:none}.kbd[data-view=type] #stage{padding:calc(6px + var(--t)) 6px 6px;grid-template-rows:minmax(0,1fr)}.kbd[data-view=type] #panel{padding:4px 8px 6px}.kbd #tclock{display:grid;place-items:center;min-width:58px;background:var(--gold);border-radius:14px;font-variant-numeric:tabular-nums}
+.kbd[data-view=type] #panel{padding:4px 8px 6px}
 .full[data-view=type] #stage,.full #tform{display:none}.full[data-view=type] #app{grid-template-rows:minmax(0,1fr)}.full[data-view=type] #panel{padding:calc(14px + var(--t)) 14px calc(14px + var(--b))}.full #typer{grid-template-rows:auto minmax(0,1fr);gap:14px}.full #typed{display:flex}.full #tmsg{font-size:22px;font-weight:600}.full #seelist{min-height:46px;font-size:17px;background:var(--gold)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
@@ -391,8 +393,16 @@ $('tform').addEventListener('submit',e=>{e.preventDefault();const w=lineWords($(
   S.list=[S.list.trim(),w].filter(Boolean).join('\n');const x=classify(w);$('tmsg').textContent=x.s==='good'?`${w}, ${x.p} points`:`${w}: ${x.why}`;beep(x.s==='good'?660:150,.14);typed2();$('typed').scrollTop=0;save();sendWords()});
 $('typed').addEventListener('click',e=>{const w=e.target.dataset.del;if(!w)return;S.list=wordsIn(S.list).filter(x=>x!==w).join('\n');typed2();save();sendWords()});
 // Keep the board in sight above the on-screen keyboard.
-const vv=window.visualViewport,squeeze=()=>{const on=document.activeElement===$('tw')&&vv.height<innerHeight-80;$('app').style.height=on?vv.height+'px':'';$('app').style.transform=on&&vv.offsetTop?`translateY(${vv.offsetTop}px)`:'';document.body.classList.toggle('kbd',on)};
-if(vv)for(const t of['resize','scroll'])vv.addEventListener(t,squeeze);$('tw').addEventListener('blur',()=>setTimeout(squeeze,50));
+// Safari may shrink the window's reported height or slide the whole page up, so compare with the
+// tallest view seen at this width and measure where the game really sits.
+const vv=window.visualViewport,tall={};
+function squeeze(){if(!vv)return;const w=Math.round(vv.width*vv.scale),a=$('app'),typing=document.activeElement===$('tw');
+  tall[w]=Math.max(tall[w]||0,vv.height*vv.scale,innerHeight,document.documentElement.clientHeight);
+  const on=typing&&vv.scale<1.05&&vv.height<tall[w]-80;if(typing&&(scrollX||scrollY))scrollTo(0,0);
+  a.style.transform='';a.style.height=on?vv.height+'px':'';if(on){const d=Math.round(vv.offsetTop-a.getBoundingClientRect().top);if(d)a.style.transform=`translateY(${d}px)`}
+  document.body.classList.toggle('kbd',on)}
+const settle=()=>{for(const t of[0,60,250,500,900])setTimeout(squeeze,t)};
+if(vv)for(const t of['resize','scroll'])vv.addEventListener(t,squeeze);addEventListener('scroll',squeeze);addEventListener('resize',squeeze);$('tw').addEventListener('focus',settle);$('tw').addEventListener('blur',settle);squeeze();
 
 // ---------- dictionary look-up ----------
 let defFor='';const seenDefs=new Map();
