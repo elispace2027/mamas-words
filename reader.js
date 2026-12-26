@@ -125,14 +125,33 @@ const PageReader = (() => {
     return [...B.keys()];
   }
 
+  // Numbers written beside words, as in "1." or "12)". One alone is easy to mistake for letters, so
+  // judge them together: narrow, just left of a word, and lined up with others down the page.
+  function listNumbers(G, seenAs) {
+    const mean = (i, w) => seenAs[i].reduce((a, l) => a + score(l, w), 0) / seenAs[i].length, out = new Set();
+    const hs = G.map(g => g.d - g.b).sort((a, b) => a - b), H = hs[hs.length >> 1] || 1;
+    const C = G.map((g, i) => { const mid = (g.b + g.d) / 2, row = G.filter(q => q !== g && Math.abs((q.b + q.d) / 2 - mid) < H * .8);
+      const right = row.filter(q => q.a > g.c).sort((p, q) => p.a - q.a)[0], left = row.filter(q => q.c < g.a).sort((p, q) => q.c - p.c)[0], w = g.c - g.a;
+      if (!right || w > H * 2.8 || right.a - g.c > H * 2.6 || (left && g.a - left.c < right.a - g.c)) return null;
+      const best = Math.max(...seenAs[i].flatMap(l => spell(l, 6)).filter(Boolean).map(t => mean(i, t)), -999); return { i, g, like: mean(i, '#') - best }; }).filter(Boolean);
+    // `like` compares "a number" with the best spelling: real words fall well below -15.
+    for (const c of C) { if (c.like > -12) out.add(c.i);
+      const col = C.filter(o => Math.abs(o.g.a - c.g.a) < H * .9 || Math.abs(o.g.c - c.g.c) < H * .7), sure = col.filter(o => o.like > -12).length;
+      if (c.like > -17 && col.length >= 3 && sure >= col.length / 2) out.add(c.i); }
+    return out;
+  }
+
   // words: every word on the board. common, known: tests for a word.
   // Returns items: { word } when settled, { word, read } when the board settled a misread,
   // or { ask: [choices], read } when more than one word fits. Each has a small picture of the writing.
   async function read(source, sw, sh, { words = [], common = () => false, known = () => false, clean = false, progress = () => {}, tune = {} } = {}) {
     const Z = { board: 5.5, clear: 1.6, ask: 5, far: 10, rare: .7, ...tune };
     const P = ink(source, sw, sh); P.clean = clean; if (!clean) { dropLines(P, true); dropLines(P, false); } const G = findWords(P).slice(0, 200), out = [], on = new Set(words);
-    for (let i = 0; i < G.length; i++) { progress(i / G.length); await new Promise(r => setTimeout(r)); const g = G[i];
-      const looks = [[1, 0], [1.12, 0], [.92, 1]].map(([s, f]) => guess(cut(P, g, s, f))), fit = w => looks.reduce((a, l) => a + score(l, w), 0) / looks.length;
+    const seenAs = [];
+    for (let i = 0; i < G.length; i++) { progress(i / G.length); await new Promise(r => setTimeout(r)); seenAs.push([[1, 0], [1.12, 0], [.92, 1]].map(([s, f]) => guess(cut(P, G[i], s, f)))); }
+    const label = listNumbers(G, seenAs);
+    for (let i = 0; i < G.length; i++) { if (label.has(i)) continue; const g = G[i];
+      const looks = seenAs[i], fit = w => looks.reduce((a, l) => a + score(l, w), 0) / looks.length;
       const free = [...new Set(looks.flatMap(l => spell(l)))].filter(Boolean).map(w => ({ w, v: fit(w) })).sort((a, b) => b.v - a.v); if (!free.length) continue;
       const num = free[0].w[0] === '#' ? '#' : ''; if (num && free[0].w.replace(/#/g, '').length < 2) continue;
       const raws = free.map(f => ({ w: f.w.replace(/#/g, ''), v: f.v })).filter(f => f.w.length > 1); if (!raws.length) continue;
