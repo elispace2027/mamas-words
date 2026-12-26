@@ -1,11 +1,12 @@
 # boggle-game-site-for-ipad
 
-Loose Thread is a full-screen word-finding game for iPad, phone and computer. The board stays hidden until Start, then you find words in touching letters.
+Mama's Words is a full-screen word-finding game for iPad, phone and computer. The board stays hidden until Start, then you find words in touching letters.
 
 ## Features
 
 - Record words on paper, on a numbered five-page writing pad, by typing, or by tracing them for points
 - Group games: the host shares a code or link, and everyone's board appears together when the host presses Start
+- Play several boards under one code: scores add up, Finish game shows the totals, and the same link picks the game up later
 - Check words from a photo, the writing pad or typing; non-words are flagged in red, and unclear writing is matched to the board or asked about
 - Works on iPad, iPhone and other phones, and computers
 - House rules: allow or block 3-letter words, city names, country names and first names
@@ -22,7 +23,7 @@ Loose Thread is a full-screen word-finding game for iPad, phone and computer. Th
 
 ## How it connects
 
-Group games use the free public PeerJS service to introduce devices, which then talk to each other directly. If a network blocks that, messages go through public Nostr relays instead (`relay.damus.io`, `nos.lol`, `relay.primal.net`). Those messages carry player names, boards and word lists, and are not private. The host's page must stay open. Photos are read on the device and are not uploaded. Looking up a word sends that word to Wiktionary.
+Group games use the free public PeerJS service to introduce devices, which then talk to each other directly. If a network blocks that, messages go through public Nostr relays instead (`relay.damus.io`, `nos.lol`, `relay.primal.net`). Those messages carry player names, boards and word lists, and are not private. The host's page must stay open while playing, and the host's browser keeps the saved scores. Photos are read on the device and are not uploaded. Looking up a word sends that word to Wiktionary.
 
 ## Run it
 
