@@ -116,7 +116,10 @@ padding:calc(18px + var(--t)) calc(20px + var(--r)) calc(24px + var(--b)) calc(2
 [data-view=paper] #bar{flex-direction:column;padding:0 12px 0 0}}
 @media(max-aspect-ratio:1/1){:is([data-view=write],[data-view=type]) #app{grid-template:min(calc(100vw + 60px + var(--t)),60%) minmax(0,1fr)/minmax(0,1fr)}}
 @media(max-width:560px){#bar{gap:5px}#bar button{font-size:15px;padding:6px 9px;min-height:46px}#tick{min-width:92px}}
-#asks:not(:empty){display:grid;gap:10px;margin-bottom:18px}#asks h3{margin:0}.ask{background:#fff;border-radius:18px;padding:12px;display:grid;gap:8px}
+#check.over header{order:-2}#check.over .res{order:-1}#fixhead{display:none;margin:0}#check.over #fixhead{display:block}.res{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}.res>div{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}.res>div:empty{display:none}.res h3{margin:10px 0 0}h4{margin:12px 0 6px;font-size:16px;font-weight:600}.tip{font-size:16px}
+.player{background:#fff;border-radius:20px;padding:0 16px}.player summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:66px;cursor:pointer;touch-action:manipulation}.player summary::-webkit-details-marker{display:none}.player summary::after{content:"";width:10px;height:10px;border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(45deg);margin:-5px 4px 0;flex:none;border-radius:2px}.player[open] summary::after{transform:rotate(225deg);margin-top:5px}.player .nm{flex:1;font-size:21px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}.player small{display:block;font-size:15px;font-weight:500}.player summary>b{font-size:30px;font-variant-numeric:tabular-nums}.player[open]{padding-bottom:16px}.player h4:first-of-type{margin-top:2px}
+.chips li.same{background:#cdbcff}.player .chips li:not(.yes):not(.no):not(.same){background:var(--rose)}
+#asks:not(:empty){display:grid;gap:10px}#asks h3{margin:0}#asks summary{cursor:pointer;padding:10px 0;font-weight:600}#asks details .ask{margin-bottom:10px}.ask form{display:flex;gap:8px}.ask input{flex:1;background:#f1f3ff}.ask form button{background:var(--ink);color:#fff}.ask{background:#fff;border-radius:18px;padding:12px;display:grid;gap:8px}
 .ask img{height:52px;max-width:100%;object-fit:contain;object-position:left;border-radius:8px;justify-self:start}.ask .row button{background:var(--gold)}.ask .row .plain{background:var(--pink)}
 @media(max-height:520px){#foot{padding-top:6px;padding-bottom:calc(6px + var(--b))}#foot #start,#foot #extra button{min-height:46px}}
 .kbd #bar button:not(#tick){display:none}.kbd #bar button{min-height:40px!important}
@@ -172,15 +175,17 @@ padding:calc(18px + var(--t)) calc(20px + var(--r)) calc(24px + var(--b)) calc(2
 </aside>
 </div>
 <section id="check" hidden aria-label="Check your words"><div>
-<header><h2>Check your words</h2><button data-a="uncheck">Back to board</button></header>
+<header><h2 id="ctitle">Your words</h2><button data-a="uncheck">Back to board</button></header>
 <div class="in">
+<h3 id="fixhead">Add or fix your words</h3>
 <div class="row"><button class="go" id="snapbtn">Add a photo</button><input type="file" id="photo" accept="image/*" hidden><button id="readpad">Read my writing pad</button></div>
 <p id="ocr" role="status">Photograph your paper straight on, in good light, close enough that it fills most of the picture. The photo stays on this device.</p>
-<label for="list2">Your words. Fix anything that was misread, or type them here.</label>
+<div id="asks"></div>
+<label for="list2">Your words, one on each line. You can type here too.</label>
 <textarea id="list2" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="One word per line"></textarea>
 <img id="shot" alt="Your photo" hidden>
 </div>
-<div><div id="asks"></div><div id="result"></div><div id="every"></div></div>
+<div class="res"><div id="result"></div><div id="every"></div></div>
 </div></section>
 <section id="profile" hidden aria-label="My profile"><div></div></section>
 <section id="final" hidden aria-label="Final scores"><div></div></section>
@@ -251,7 +256,7 @@ function logo(){let h='';[[['M','A','M','A','’S'],0],[['W','O','R','D','S'],1]
 let spoolAt=-1;
 function tick(){const s=Math.ceil(S.left/1000),t=`${s/60|0}:${String(s%60).padStart(2,'0')}`,b=$('tick');$('tclock').textContent=t;$('tclock').hidden=!S.time;if(!b)return;
   b.textContent=!s?'Time’s up':S.run?t:(S.left<S.time*1000?'Resume ':'Start ')+t;b.className=s<=15?'low':'';b.disabled=!!S.endAt;b.setAttribute('aria-label',S.run?`Pause timer, ${t} left`:b.textContent+(s?' timer':''))}
-function bar(){const B=(a,t)=>`<button data-a="${a}">${t}</button>`;$('bar').innerHTML=S.phase!=='board'?'':(S.time?'<button data-a="tick" id="tick"></button>':'')+B('setup','New')+B('turn','Turn')+[['paper','hide','Paper'],['write','mode','Write'],['type','type','Type']].filter(m=>m[0]!==S.mode).map(m=>B(m[1],m[2])).join('')+`<button data-a="check" class="${S.time&&!S.left?'hot':''}">${S.endAt||room?'Words':'Check'}</button>`;tick()}
+function bar(){const B=(a,t)=>`<button data-a="${a}">${t}</button>`;$('bar').innerHTML=S.phase!=='board'?'':(S.time?'<button data-a="tick" id="tick"></button>':'')+B('setup','New')+B('turn','Turn')+[['paper','hide','Paper'],['write','mode','Write'],['type','type','Type']].filter(m=>m[0]!==S.mode).map(m=>B(m[1],m[2])).join('')+`<button data-a="check" class="${S.time&&!S.left?'hot':''}">${S.endAt||room?roundOver()?'Results':'Words':'Check'}</button>`;tick()}
 function clock(){tick();const s=Math.ceil(S.left/1000);$('clock').textContent=S.time?`${s/60|0}:${String(s%60).padStart(2,'0')}`:'None';$('clock').className=S.time&&s<=15&&S.phase==='play'?'low':'';
   const f=Math.round((S.time?S.left/(S.time*1000):1)*40)/40;if(f===spoolAt)return;spoolAt=f;const w=12+f*26;
   $('spool').innerHTML=`<rect x="38" y="16" width="24" height="68" fill="#c98a4b"/>`+(f?`<rect x="${50-w}" y="21" width="${w*2}" height="58" rx="8" fill="#f0392b"/>`+[30,39,48,57,66].map(y=>`<path d="M${52-w} ${y+3}L${48+w} ${y}" stroke="#a81d13" stroke-width="2.5"/>`).join(''):'')+
@@ -365,7 +370,7 @@ addEventListener('keydown',e=>{if(S.phase!=='play'||counting||e.metaKey||e.ctrlK
 // ---------- checking words ----------
 const esc=t=>t.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 let onBoard=new Map(),onFor='';
-function openCheck(){$('check').hidden=false;$('check').scrollTop=0;$('list2').value=S.list;$('readpad').hidden=!hasInk();$('check').querySelector('.in').hidden=S.mode==='trace';judge()}
+function openCheck(){$('check').hidden=false;$('check').scrollTop=0;$('list2').value=S.list;$('readpad').hidden=!hasInk();judge()}
 const oneOff=(a,b)=>{if(a===b||Math.abs(a.length-b.length)>1)return false;let i=0;while(i<a.length&&a[i]===b[i])i++;let x=a.length,y=b.length;while(x>i&&y>i&&a[x-1]===b[y-1]){x--;y--}return x-i<2&&y-i<2};
 const lineWords=l=>{const f=t=>t.normalize('NFD').replace(/[\u0300-\u036f'’]/g,'').toLowerCase(),whole=f(l).replace(/[^a-z]/g,''),parts=f(l).match(/[a-z]+/g)||[];
   return parts.length>1&&parts.length<4&&names.has(whole)&&!parts.every(p=>dict.has(p))?[whole]:parts};
@@ -379,21 +384,34 @@ function classify(w){const k=named(w);
 const wordsIn=t=>[...new Set(t.split(/[\n,;]/).flatMap(lineWords))].slice(0,400);
 // Green counts, red is not a word, pink is a real word that doesn't count here.
 const tone=x=>x.s==='not'?'no':x.s==='good'?'yes':'off';
-const chipOf=(w,x,extra='')=>`<li class="${tone(x)}"><button data-def="${w}" aria-label="Look up ${w}, ${x.why||x.p+' points'}"><u>${w}</u><b>${x.p??''}</b>${x.why?' '+x.why:''}</button>${extra}</li>`;
+const chipOf=(w,x,extra='')=>`<li class="${x.s==='same'?'same':tone(x)}"><button data-def="${w}" aria-label="Look up ${w}, ${x.why||x.p+' points'}"><u>${w}</u><b>${x.p??''}</b>${x.why?' '+x.why:''}</button>${extra}</li>`;
 const roundOver=()=>S.phase==='over'||S.done||!!(S.time&&!S.left&&S.board.length);
+// Real words on this board that are one letter away from what was read off a photo.
+function nearWords(w){if(w.length<3)return[];const have=new Set(wordsIn(S.list));return[...onBoard.keys()].filter(a=>!have.has(a)&&oneOff(w,a)).sort((a,b)=>common.has(b)-common.has(a)).slice(0,3)}
+const section=(t,list)=>list.length?`<h4>${t}</h4><ul class="chips">${list.join('')}</ul>`:'';
+const inGroup=()=>!!(room||S.endAt||Object.keys(S.sheets).length>1);
 function judge(){const out=$('result');if(!dictList.length){out.textContent='Loading words…';return}
   useRules();const key=S.board.join()+wordsFor+minLen();if(onFor!==key){onFor=key;onBoard=S.board.length?solve(S.board,S.n):new Map()}
-  const all=wordsIn(S.list).map(w=>[w,classify(w)]),seen=new Set(all.map(a=>a[0])),good=all.filter(a=>a[1].s==='good');
-  const near1=w=>{let b='';if(w.length>2)for(const a of onBoard.keys())if(!seen.has(a)&&oneOff(w,a)&&(!b||common.has(a)&&!common.has(b)))b=a;return b};
-  const sec=(t,k)=>{const a=all.filter(x=>x[1].s===k);return a.length?`<h3>${t}</h3><ul class="chips">${a.map(([w,x])=>{const h=k==='not'||k==='off'?near1(w):'';return chipOf(w,k==='rule'?x:{...x,why:k==='good'?x.why:''},h?`<button class="fix" data-from="${w}" data-to="${h}">Meant ${h}?</button>`:'')}).join('')}</ul>`:''};
-  out.innerHTML=!all.length?'<h3 style="margin-top:0">Your results</h3><p>Add a photo or type your words. Each one is checked against the word list and this board. Tap any word to look it up.</p>'
-    :`<p id="total">${good.reduce((a,x)=>a+x[1].p,0)} points</p><p>${good.length} of ${all.length} ${all.length===1?'word counts':'words count'}. Tap any word to look it up.</p>`+sec('Not words','not')+sec('Real words, but not on this board','off')+sec('Not allowed by the rules','rule')+sec('Good words','good');
+  const over=inGroup()&&roundOver(),all=wordsIn(S.list).map(w=>[w,classify(w)]),good=all.filter(a=>a[1].s==='good');
+  $('ctitle').textContent=over?'Results':'Your words';$('check').classList.toggle('over',over&&all.length>0);
+  // Once the round is over in a group, the players' list below shows everyone, this player included.
+  out.innerHTML=over?'':!all.length?'<p>Add a photo or type your words. Each one is checked against the word list and this board.</p>'
+    :`<p id="total">${good.reduce((a,x)=>a+x[1].p,0)} points</p><p>${good.length} of ${all.length} ${all.length===1?'word counts':'words count'}. Tap any word to look it up.</p>`+groups(all.map(([w,x])=>({w,x,who:[]})));
   everyone()}
-function everyone(){const el=$('every');if(!(room||S.endAt||Object.keys(S.sheets).length)||!S.board.length){el.innerHTML='';return}
+const groups=a=>{const k=f=>a.filter(f).map(o=>chipOf(o.w,o.who.length?{...o.x,s:'same',p:0,why:'also '+o.who.join(', ')}:o.x));
+  return section('Words that count',k(o=>o.x.s==='good'&&!o.who.length))+section('Someone else has it too, so it doesn’t count',k(o=>o.x.s==='good'&&o.who.length))+section('Real words that don’t count here',k(o=>o.x.s==='off'||o.x.s==='rule'))+section('Not words',k(o=>o.x.s==='not'))};
+// Everyone's round. A word found by more than one player scores for nobody.
+function results(){const has=new Map();for(const[id,p]of Object.entries(S.sheets))for(const w of new Set(p.words))has.set(w,[...(has.get(w)||[]),id]);
+  return Object.entries(S.sheets).map(([id,p])=>{const w=[...new Set(p.words)].map(w=>({w,x:classify(w),who:has.get(w).filter(i=>i!==id).map(i=>S.sheets[i].name)})).sort((a,b)=>(b.x.p||0)-(a.x.p||0)||(a.w<b.w?-1:1)),count=w.filter(o=>o.x.p&&!o.who.length);
+    return{id,name:p.name,w,n:count.length,t:count.reduce((a,o)=>a+o.x.p,0)}}).sort((a,b)=>b.t-a.t)}
+const opened=new Set();
+function everyone(){const el=$('every');if(!inGroup()||!S.board.length){el.innerHTML='';return}
   if(!roundOver()){el.innerHTML='<h3>Everyone’s words</h3><p>'+(S.time?'These appear when time is up.':'Press Finished when you’re done to share yours and see everyone else’s.')+'</p>'+(S.time?'':'<p style="margin-top:10px"><button data-a="done">Finished</button></p>');return}
-  const rows=Object.entries(S.sheets).map(([id,p])=>{const w=p.words.map(w=>[w,classify(w)]).sort((a,b)=>(b[1].p||0)-(a[1].p||0));return{id,name:p.name,w,t:w.reduce((a,x)=>a+(x[1].p||0),0)}}).sort((a,b)=>b.t-a.t);
-  const v=room?.game&&tally(room.game);
-  el.innerHTML=(v?.boards?`<h3>Game score after ${boards(v.boards)}</h3>${table(v,v.boards>1&&v.boards<7)}<div class="row" style="margin:12px 0 18px">${room.host?'<button data-a="next" style="background:var(--gold)">Next board</button><button data-a="endgame">Finish game</button>':'<p>The host starts the next board.</p>'}</div>`:'')+'<h3>Everyone’s words</h3>'+(S.mode==='trace'?'<p>Group totals use word length only, without gold or hints.</p>':'')+(rows.map(p=>`<h3 class="who"><span>${esc(p.name)}${p.id===S.pid?' (you)':''}</span><span>${p.t} points</span></h3>`+(p.w.length?`<ul class="chips">${p.w.map(([w,x])=>chipOf(w,x)).join('')}</ul>`:'<p>No words added yet.</p>')).join('')||'<p>Waiting for words to arrive.</p>')}
+  const v=room?.game&&tally(room.game),rows=results(),wait=room?room.players.map(p=>p.name).filter(n=>!rows.some(p=>p.name===n)):[];
+  el.innerHTML=(rows.length?`<p class="tip">Tap a name to see their words. A word two people found doesn’t count for either of them.</p>`+rows.map(p=>`<details class="player" data-id="${p.id}"${opened.has(p.id)?' open':''}><summary><span class="nm">${esc(p.name)}${p.id===S.pid?' (you)':''}<small>${p.n} of ${p.w.length} ${p.w.length===1?'word counts':'words count'}</small></span><b>${p.t}</b></summary>${groups(p.w.map(o=>({...o,who:o.who.map(esc)})))||'<p>No words yet.</p>'}</details>`).join(''):'<p>Waiting for words to arrive.</p>')+
+    (wait.length&&rows.length?`<p class="tip">Still waiting for ${esc(wait.join(', '))}. Scores can change.</p>`:'')+
+    (v?.boards?(v.boards>1?`<h3>Game score after ${boards(v.boards)}</h3><div class="wide2">${table(v,v.boards<7)}</div>`:'')+`<div class="row" style="margin-top:14px">${room.host?'<button data-a="next" style="background:var(--gold)">Next board</button><button data-a="endgame">Finish game</button>':'<p>The host starts the next board.</p>'}</div>`:'')}
+$('every').addEventListener('toggle',e=>{const id=e.target.dataset?.id;if(id)opened[e.target.open?'add':'delete'](id)},true);
 
 // ---------- typing words ----------
 // On a phone the board fills the screen and the list opens on its own page.
@@ -402,7 +420,7 @@ $('seelist').addEventListener('click',()=>{const to=!full;fullList(to);if(!to)$(
 $('seelist').addEventListener('pointerdown',e=>e.preventDefault());$('tadd').addEventListener('pointerdown',e=>e.preventDefault());
 let flashT=0;const tell=(t,c='')=>{$('tmsg').textContent=t;$('tmsg').className=c};
 function flash(p,c){clearTimeout(flashT);const g=[...document.querySelectorAll('#board g')],off=()=>g.forEach(e=>e.classList.remove('yes','no','off'));off();p.forEach(i=>g[i]?.classList.add(c));flashT=setTimeout(off,900)}
-function typed2(){const count=wordsIn(S.list).length;$('seelist').textContent=full?'Back to board':count?`See full list (${count})`:'See full list';if(full)tell(count===1?'1 word':count+' words');const over=!!(S.time&&!S.left);$('tw').disabled=$('tadd').disabled=over;if(over&&path.length){path=[];$('tw').value='';mark()}if(over&&!full)tell(`Time’s up. Press ${S.endAt||room?'Words':'Check'}.`);
+function typed2(){const count=wordsIn(S.list).length;$('seelist').textContent=full?'Back to board':count?`See full list (${count})`:'See full list';if(full)tell(count===1?'1 word':count+' words');const over=!!(S.time&&!S.left);$('tw').disabled=$('tadd').disabled=over;if(over&&path.length){path=[];$('tw').value='';mark()}if(over&&!full)tell(`Time’s up. Press ${S.endAt||room?'Results':'Check'}.`);
   $('typed').innerHTML=dictList.length&&S.board.length?wordsIn(S.list).reverse().map(w=>chipOf(w,classify(w),over?'':`<button data-del="${w}" aria-label="Remove ${w}">×</button>`)).join(''):''}
 $('tform').addEventListener('submit',e=>{e.preventDefault();const w=lineWords($('tw').value)[0];path=[];mark();$('tw').value='';$('tw').focus();addTyped(w)});
 $('tw').addEventListener('input',()=>{if(path.length){path=[];mark()}});
@@ -433,7 +451,6 @@ async function lookUp(w){defFor=w;const el=$('def'),url='https://en.wiktionary.o
   catch{show(`<p>The dictionary couldn’t be reached.</p><p><a href="${url}" target="_blank" rel="noopener">Open this word on Wiktionary</a></p>`)}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-def]');if(b)lookUp(b.dataset.def);else if(e.target.closest('[data-close]')){defFor='';$('def').hidden=true}});
 $('list2').addEventListener('input',()=>{S.list=$('list2').value.slice(0,5000);judge();save();sendWords()});
-$('result').addEventListener('click',e=>{const{from,to}=e.target.dataset;if(!from)return;$('list2').value=S.list=$('list2').value.replace(new RegExp(`\\b${from}\\b`,'i'),to);judge();save();sendWords()});
 function addWords(a){const have=new Set($('list2').value.toLowerCase().match(/[a-z]+/g)||[]),n=[...new Set(a)].filter(w=>!have.has(w));$('list2').value=S.list=[$('list2').value.trim(),...n].filter(Boolean).join('\n');judge();save();sendWords();return n.length}
 
 // ---------- reading handwriting, all on this device ----------
@@ -443,16 +460,17 @@ const note=t=>$('ocr').textContent=t;
 async function read(pics,clean=false){if(busy)return;busy=true;$('snapbtn').disabled=$('readpad').disabled=true;
   try{note('Getting the handwriting reader');await PageReader.load('lib/handwriting.bin');judge();const words=[...onBoard.keys()],found=[];
     for(const[i,p]of pics.entries())found.push(...await PageReader.read(p,p.naturalWidth||p.width,p.naturalHeight||p.height,{words,clean,common:w=>common.has(w),known:w=>dict.has(w)||named(w).length>0,progress:v=>note(`Reading your words, ${Math.round((i+v)/pics.length*100)}%`)}));
-    const n=addWords(found.filter(f=>f.word).map(f=>f.word));asks=found.filter(f=>f.ask||f.word!==f.read);showAsks();const q=found.filter(f=>f.ask).length;
-    note(found.length?`Read ${found.length} ${found.length===1?'word':'words'}, ${n} new.${q?` ${q} could be more than one word, so please choose.`:' Compare them with your page and fix any it misread.'}`:'No words found. Try a closer, brighter photo, or type them in.')}
+    const n=addWords(found.filter(f=>f.word).map(f=>f.word));asks=found.map(f=>{const s=f.word?classify(f.word).s:'';return{pic:f.pic,read:f.read,word:f.word||'',opts:f.ask||(s==='good'?[]:nearWords(f.word)),sure:s==='good'}}).filter(a=>!a.sure||a.word!==a.read);showAsks();const q=asks.filter(a=>!a.sure).length;
+    note(found.length?`Read ${found.length} ${found.length===1?'word':'words'}, ${n} new.${q?` Please check ${q} below.`:' Compare them with your page.'}`:'No words found. Try a closer, brighter photo, or type them in.')}
   catch{note('The reader couldn’t load or open that picture. Check your connection and try again, or type your words.')}
   busy=false;$('snapbtn').disabled=$('readpad').disabled=false}
-function showAsks(){const q=asks.map((a,i)=>[a,i]).filter(x=>x[0].ask),f=asks.map((a,i)=>[a,i]).filter(x=>!x[0].ask&&!x[0].done);
-  const opt=(a,i)=>[...new Set([...(a.ask||[a.word]),a.read])].map(w=>`<button data-pick="${i}" data-w="${w}">${w}${dict.has(w)||named(w).length?'':' (not a word)'}</button>`).join('');
-  $('asks').innerHTML=(q.length?'<h3>Did you mean…?</h3>'+q.map(([a,i])=>`<div class="ask"><img src="${a.pic}" alt="Your handwriting"><div class="row">${opt(a,i)}<button class="plain" data-pick="${i}" data-w="">Skip</button></div></div>`).join(''):'')+
-    (f.length?'<h3>Unclear writing, matched to your board</h3>'+f.map(([a,i])=>`<div class="ask"><img src="${a.pic}" alt="Your handwriting"><div class="row"><span>Read as <b>${a.word}</b></span><button class="plain" data-undo="${i}">Not that</button></div></div>`).join(''):'')}
-$('asks').addEventListener('click',e=>{const{pick,w,undo}=e.target.dataset;if(pick!==undefined){asks[pick]={done:true};if(w)addWords([w]);showAsks()}
-  if(undo!==undefined){const a=asks[undo];$('list2').value=S.list=$('list2').value.split('\n').filter(l=>l.trim().toLowerCase()!==a.word).join('\n');a.ask=[a.word];showAsks();judge();save();sendWords()}});
+// Only words read from a photo or the pad can be corrected here: pick a board word or type the right one.
+function showAsks(){const at=asks.map((a,i)=>[a,i]).filter(x=>!x[0].done),q=at.filter(x=>!x[0].sure),f=at.filter(x=>x[0].sure);
+  const card=([a,i])=>`<div class="ask"><img src="${a.pic}" alt="Your handwriting">${a.word?`<p>Read as <b>${a.word}</b>${classify(a.word).why?', '+classify(a.word).why:''}</p>`:''}${a.opts.length?`<div class="row"><span>Did you mean</span>${a.opts.map(w=>`<button data-pick="${i}" data-w="${w}">${w}</button>`).join('')}</div>`:''}<form data-i="${i}"><input maxlength="20" placeholder="Or type the word" aria-label="Type the word in this picture" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done"><button>Save</button></form><div class="row">${a.word?`<button class="plain" data-keep="${i}">Keep ${a.word}</button>`:''}<button class="plain" data-drop="${i}">Remove</button></div></div>`;
+  $('asks').innerHTML=(q.length?'<h3>Check these words</h3>'+q.map(card).join(''):'')+(f.length?`<details><summary>${f.length} unclear ${f.length===1?'word':'words'} matched to your board</summary>${f.map(card).join('')}</details>`:'')}
+function fixWord(i,to){const a=asks[i],l=wordsIn(S.list).filter(w=>w!==a.word||to===a.word);if(to&&!l.includes(to))l.push(to);a.done=true;$('list2').value=S.list=l.join('\n');const open=$('asks').querySelector('details')?.open;showAsks();if(open&&$('asks').querySelector('details'))$('asks').querySelector('details').open=true;judge();save();sendWords()}
+$('asks').addEventListener('click',e=>{const{pick,w,keep,drop}=e.target.dataset;if(pick)fixWord(pick,w);else if(keep)fixWord(keep,asks[keep].word);else if(drop)fixWord(drop,'')});
+$('asks').addEventListener('submit',e=>{e.preventDefault();const w=lineWords(e.target.querySelector('input').value)[0];if(w)fixWord(e.target.dataset.i,w)});
 $('snapbtn').addEventListener('click',()=>$('photo').click());
 $('photo').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;dropShot();shotUrl=URL.createObjectURL(f);const i=$('shot');i.onload=()=>{i.hidden=false;read([i])};i.onerror=()=>note('That picture couldn’t be opened. Try a JPEG or PNG photo.');i.src=shotUrl});
 function inkPicture(ink){let a=1e9,b=1e9,c=0,d=0;for(const p of ink)for(let i=0;i<p.length;i+=2){a=Math.min(a,p[i]);b=Math.min(b,p[i+1]);c=Math.max(c,p[i]);d=Math.max(d,p[i+1])}
@@ -489,7 +507,7 @@ const gameOf=c=>S.games.find(g=>g.code===c),PID=/^[a-z0-9]{8,20}$/;
 function keepGame(g){g.at=Date.now();S.games=[g,...S.games.filter(x=>x!==g&&x.code!==g.code)].slice(0,30);save()}
 function record(){const g=room?.game;if(!room?.host||!S.played?.board||S.played.code!==room.code||!S.round||!dictList.length||!roundOver()&&!S.sheets[S.pid]&&!Object.keys(S.sheets).length)return;
   const now={board:S.board,n:S.n,rules:S.rules},pts2={};Object.assign(S,{board:S.played.board,n:S.played.n,rules:S.played.rules});
-  try{for(const[id,p]of Object.entries(S.sheets)){const k=g.alias[id]||id;g.who[k]=p.name;pts2[k]=p.words.reduce((a,w)=>a+(classify(w).p||0),0)}}finally{Object.assign(S,now)}
+  try{const got=new Map(results().map(p=>[p.id,p.t]));for(const[id,p]of Object.entries(S.sheets)){const k=g.alias[id]||id;g.who[k]=p.name;pts2[k]=got.get(id)}}finally{Object.assign(S,now)}
   if(!Object.values(S.sheets).some(p=>p.words.length)){if(!g.rounds[S.round])return;delete g.rounds[S.round]}else g.rounds[S.round]=pts2;
   keepGame(g);cast({t:'score',game:tally(g)});scores()}
 function tally(g){if(!g.host)return g.view;const ids=Object.keys(g.rounds).sort((a,b)=>a-b);
@@ -534,7 +552,7 @@ function okGame(g){return g&&[4,5,6].includes(g.n)&&TIMES.some(t=>t[0]===g.time)
 const netFail=()=>'Couldn’t connect. Check your internet and try again.';
 // What the host does with a message, whichever way it came.
 function fromPlayer(me,c,m){if(room!==me||!m)return;
-  if(m.t==='words'&&m.round===S.round&&/^[a-z0-9]{8,20}$/.test(m.pid)&&m.pid!==S.pid&&(S.sheets[m.pid]||Object.keys(S.sheets).length<41)){c.done=S.round;S.sheets[m.pid]={name:cleanName(m.name)||'Player',words:okWords(m.words)};shareSheets();record();if(!$('check').hidden)everyone();save();return}
+  if(m.t==='words'&&m.round===S.round&&/^[a-z0-9]{8,20}$/.test(m.pid)&&m.pid!==S.pid&&(S.sheets[m.pid]||Object.keys(S.sheets).length<41)){c.done=S.round;if(me.game.alias[m.pid])delete S.sheets[me.game.alias[m.pid]];S.sheets[m.pid]={name:cleanName(m.name)||'Player',words:okWords(m.words)};shareSheets();record();if(!$('check').hidden)everyone();save();return}
   if(m.t==='bye'){me.conns=me.conns.filter(x=>x!==c);return info()}
   if(m.t!=='me')return;const pid=/^[a-z0-9]{8,20}$/.test(m.pid)?m.pid:'';if(pid)me.conns=me.conns.filter(x=>x===c||x.pid!==pid||(x.far||x.close?.(),false));if(!me.conns.includes(c))me.conns.push(c);
   c.pid=pid;c.who=cleanName(m.name)||'Player';
@@ -561,7 +579,7 @@ function fromHost(me,m){if(room!==me||!m)return;
   if(m.t==='score')takeView(me,m.game);
   if(m.t==='start'&&okGame(m.g)&&+m.g.id!==me.last){me.last=+m.g.id;begin({...m.g,rules:okRules(m.g.rules),group:true,id:+m.g.id||Date.now()})}
   if(m.t==='bye')leave(me.game?'The host closed the game. Your scores are saved, and the same link works next time.':'The host closed the game.');
-  if(m.t==='sheets'&&m.round===S.round&&roundOver()&&m.sheets&&typeof m.sheets==='object'){for(const[id,p]of Object.entries(m.sheets).slice(0,41))if(/^[a-z0-9]{8,20}$/.test(id)&&id!==S.pid)S.sheets[id]={name:cleanName(p?.name)||'Player',words:okWords(p?.words)};if(!$('check').hidden)everyone();save()}}
+  if(m.t==='sheets'&&m.round===S.round&&roundOver()&&m.sheets&&typeof m.sheets==='object'){const own=S.sheets[S.pid];S.sheets=own?{[S.pid]:own}:{};for(const[id,p]of Object.entries(m.sheets).slice(0,41))if(/^[a-z0-9]{8,20}$/.test(id)&&id!==S.pid)S.sheets[id]={name:cleanName(p?.name)||'Player',words:okWords(p?.words)};if(!$('check').hidden)everyone();save()}}
 function join(code,again=0){
   const me=room={host:false,code,players:room?.players||[],state:again?'Reconnecting…':'Joining…',last:S.round,game:gameOf(code)?.host===false?gameOf(code):null};if(me.game&&!again)me.state='Waiting for the host to open this game…';group();cover();
   // A game played before may be waiting for its host, so keep trying; a new code gives up.
@@ -608,7 +626,7 @@ const act=e=>{const a=e.target.dataset.a;if(!a)return;e.target.blur();
   if(a==='profile'){$('profile').hidden=false;$('profile').scrollTop=0;profile()}if(a==='home')$('profile').hidden=true;
   if(a==='back'){$('profile').hidden=true;S.phase='board';if(S.endAt&&S.endAt>Date.now())S.run=true;all();save();tellReady()}
   if(a==='check')openCheck();if(a==='uncheck'){$('check').hidden=true;$('list2').blur();$('def').hidden=true;typed2();fit()}
-  if(a==='done'){S.done=true;S.run=false;save();sendWords();judge()}
+  if(a==='done'){S.done=true;S.run=false;save();bar();sendWords();judge()}
   if(a==='mode'||a==='type'||a==='hide'){S.mode=a==='mode'?'write':a==='type'?'type':'paper';clear();if(full)fullList(false);all();save();if(a==='type')$('tw').focus()}
   if(a==='next'){$('check').hidden=true;closeRound();lobby()}if(a==='endgame')endGame();
   if(a==='hint')giveHint();if(a==='turn')turn();if(a==='pause')pause();if(a==='end')finish();if(a==='again'){if(!room)return start();S.phase='setup';S.board=[];clear();all();save();tellReady()}
@@ -620,7 +638,7 @@ for(const t of['fullscreenchange','webkitfullscreenchange'])document.addEventLis
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else if(S.run)awake(true)});addEventListener('pagehide',()=>{pause();save()});
 
 let was=Date.now(),sec=0;
-setInterval(()=>{const now=Date.now(),dt=now-was;was=now;if(!S.time||!(S.phase==='play'||S.phase==='board'&&S.run))return;S.left=Math.max(0,S.endAt?S.endAt-Date.now():S.left-dt);const s=Math.ceil(S.left/1000);if(s!==sec){sec=s;clock();if(s<=5&&s)beep(700,.05);if(s%5===0)save()}if(!S.left){if(S.phase==='board'){run(false);bar();typed2();sendWords();[523,392,330,523,392,330].forEach((f,i)=>beep(f,.3,i*.2))}else finish()}},100);
+setInterval(()=>{const now=Date.now(),dt=now-was;was=now;if(!S.time||!(S.phase==='play'||S.phase==='board'&&S.run))return;S.left=Math.max(0,S.endAt?S.endAt-Date.now():S.left-dt);const s=Math.ceil(S.left/1000);if(s!==sec){sec=s;clock();if(s<=5&&s)beep(700,.05);if(s%5===0)save()}if(!S.left){if(S.phase==='board'){run(false);bar();typed2();sendWords();if(!$('check').hidden)judge();[523,392,330,523,392,330].forEach((f,i)=>beep(f,.3,i*.2))}else finish()}},100);
 
 // ---------- start up ----------
 async function boot(d){Object.assign(S,load(),d);S.best||={};S.run=false;invited=linkCode();S.rules=okRules(S.rules);S.sheets||={};if(!Array.isArray(S.games))S.games=[];if(!MODES.includes(S.mode)){S.mode='type';S.board=[];S.phase='setup'}const own=invited&&gameOf(invited)?.host?invited:'';if(own){invited='';history.replaceState(null,'',location.pathname+location.search);S.phase='setup'}if(!Array.isArray(S.pages))S.pages=[];S.pg=Math.max(0,S.pg|0);if(!/^[a-z0-9]{8,20}$/.test(S.pid))S.pid=Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>(v%36).toString(36)).join('');if(S.endAt&&S.phase==='board'){S.left=Math.max(0,S.endAt-Date.now());S.run=S.left>0}

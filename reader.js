@@ -193,7 +193,7 @@ const PageReader = (() => {
   // Returns items: { word } when settled, { word, read } when the board settled a misread,
   // or { ask: [choices], read } when more than one word fits. Each has a small picture of the writing.
   async function read(source, sw, sh, { words = [], common = () => false, known = () => false, clean = false, progress = () => {}, tune = {} } = {}) {
-    const Z = { board: 5.5, clear: 1.6, ask: 5, far: 10, rare: .7, ...tune };
+    const Z = { board: 5.5, clear: 1.6, ask: 5, far: 10, sure: 1.5, rare: .7, ...tune };
     const P = ink(source, sw, sh, clean ? null : findPaper(source, sw, sh)); P.clean = clean; if (!clean) { dropLines(P, true); dropLines(P, false); } const G = findWords(P).slice(0, 200), out = [], on = new Set(words);
     const seenAs = [];
     for (let i = 0; i < G.length; i++) { progress(i / G.length); await new Promise(r => setTimeout(r)); seenAs.push([[1, 0], [1.12, 0], [.92, 1]].map(([s, f]) => guess(cut(P, G[i], s, f)))); }
@@ -207,7 +207,12 @@ const PageReader = (() => {
       const top = raws.map(f => ({ ...f, s: f.v + (known(f.w) ? 1.2 : 0) })).sort((a, b) => b.s - a.s)[0], len = raws[0].w.length;
       const near = words.filter(w => Math.abs(w.length - len) < 3).map(w => ({ w, v: fit(num + w) - (common(w) ? 0 : Z.rare) })).sort((a, b) => b.v - a.v).slice(0, 4), [a, b] = near;
       const give = o => out.push({ read: raws[0].w, pic: picture(P, g), ...o });
+      // Two board words written close together can come through as one long one.
+      if (!on.has(top.w) && !known(top.w)) { let two = null; for (const f of raws) { for (let k = 3; k <= f.w.length - 3 && !two; k++) if (on.has(f.w.slice(0, k)) && on.has(f.w.slice(k))) two = [f.w.slice(0, k), f.w.slice(k)]; if (two) break; }
+        if (two && (!a || fit(two.join('')) > a.v + 3)) { for (const w of two) give({ word: w }); continue; } }
       const behind = a ? top.v - a.v : Infinity;   // how much worse the best board word fits than the plain reading
+      // A clearly written real word is never swapped for a board word without asking.
+      if (a && !on.has(top.w) && known(top.w) && behind > Z.sure && behind < Z.far) { give({ ask: [a.w, top.w] }); continue; }
       if (a && (on.has(top.w) || behind < Z.board)) { if (!b || a.v - b.v > Z.clear) give({ word: a.w }); else give({ ask: near.filter(n => a.v - n.v <= Z.clear + .6).slice(0, 3).map(n => n.w) }); }
       else if (a && behind < Z.far) give({ ask: [a.w, ...near.slice(1, 2).filter(n => a.v - n.v <= Z.clear).map(n => n.w)] });
       else give({ word: top.w }); }
