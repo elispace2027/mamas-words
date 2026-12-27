@@ -3,26 +3,26 @@
 <head>
 <meta charset="utf-8">
 <title>Find my dog</title>
-<meta name="claude:search" content="A hidden-picture game with 300 crowded cartoon scenes, in the style of a Where's Waldo search book. The player drags and zooms around each picture to find one dog in a red spotted bandana, earning stars for speed. Scenes range from beaches and farms to castles and the moon, and get bigger, busier and trickier.">
+<meta name="claude:search" content="A hidden-picture game made from real photographs, in the style of a seek-and-find book. The player drags and zooms around cluttered photos of markets, workshops, gardens and streets to find one real dog, earning stars for speed. The dog gets smaller and better hidden as the levels go on.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="The picture. Drag or use the arrow keys to move, pinch or press plus and minus to zoom, tap the dog when you find it."></canvas>
 
 <section id="home">
-  <canvas class="face" id="homeDog" width="360" height="360" aria-hidden="true"></canvas>
+  <img class="hero" src="dogs/hero.webp" alt="My dog, black, gray and tan with a white muzzle, looking up">
   <div>
     <h1>Find my dog</h1>
-    <p>One dog. 300 crowded pictures. Look for the red bandana with white spots: no other dog wears one.</p>
+    <p id="count"></p>
     <div class="row"><button id="play" class="main">Play level 1</button><button id="toLevels">All levels</button></div>
   </div>
 </section>
 
 <header id="bar" hidden>
   <button id="toHome" aria-label="Back to the start"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-  <canvas class="face" id="barDog" width="132" height="132" aria-hidden="true"></canvas>
+  <img class="face" src="dogs/face.webp" alt="">
   <div id="what"><b id="lvl"></b><span id="title"></span></div>
   <output id="clock">0:00</output>
   <button id="hint">Hint</button>
@@ -36,7 +36,7 @@
 
 <section id="won" hidden aria-labelledby="wonTitle">
   <div id="stars" role="img"></div>
-  <h2 id="wonTitle">You found the dog!</h2>
+  <h2 id="wonTitle">Found!</h2>
   <p id="wonText"></p>
   <div class="row"><button id="next" class="main">Next level</button><button id="again">Play again</button></div>
 </section>
@@ -44,11 +44,10 @@
 <section id="levels" hidden aria-labelledby="levelsTitle">
   <div class="top"><button id="closeLevels" aria-label="Close levels"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="levelsTitle">Levels</h2><span id="total"></span></div>
   <div id="grid"></div>
+  <details id="credits"><summary>Photo credits</summary><p>The scenes are openly licensed photos from Wikimedia Commons, resized, with the dog added.</p><ul id="creditList"></ul></details>
 </section>
 
-<script src="dog.js"></script>
-<script src="art.js"></script>
-<script src="scenes.js"></script>
+<script src="levels.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

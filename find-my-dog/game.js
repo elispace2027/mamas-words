@@ -1,67 +1,61 @@
 {
 const $ = id => document.getElementById(id), view = $('view'), ctx = view.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const KEY = 'find-my-dog';
+const KEY = 'find-my-dog-photos';
 let save = { stars: {}, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 const starsOf = n => Math.min(3, Number(save.stars[n]) || 0);
 // The furthest level open to play: one past the last one solved.
-const reached = () => { let n = 1; while (n < LEVELS && starsOf(n)) n++; return n; };
+const reached = () => { let n = 1; while (n < LEVELS.length && starsOf(n)) n++; return n; };
 
-let sc = null, base = null, baseZ = 1, dpr = 1, vw = 1, vh = 1;
-let cam = { x: 0, y: 0, z: 1 }, sharp = null, sharpTimer = 0, frame = 0, anim = null;
-let mode = 'home', level = 1, time = 0, last = 0, misses = [], wrong = 0, hints = 0, ring = null;
+let sc = null, dpr = 1, vw = 1, vh = 1;
+let cam = { x: 0, y: 0, z: 1 }, frame = 0, anim = null;
+let turn = 0, mode = 'home', level = 1, time = 0, last = 0, misses = [], wrong = 0, hints = 0, ring = null;
 
 /* ---------- picture ---------- */
 const topPad = () => mode === 'play' || mode === 'won' ? 90 : 0;
 const minZ = () => Math.max(vw / sc.W, (vh - topPad()) / sc.H);
-const maxZ = () => Math.max(2.4, minZ() * 1.5);
+const maxZ = () => Math.max(1.6, minZ() * 3);
 function clampCam() {
   cam.z = Math.min(maxZ(), Math.max(minZ(), cam.z));
   cam.x = Math.min(sc.W - vw / cam.z, Math.max(0, cam.x));
   cam.y = Math.min(sc.H - vh / cam.z, Math.max(-topPad() / cam.z, cam.y));
 }
-function load(n, demo) {
-  sc = buildScene(n, demo);
-  baseZ = Math.min(1.5, Math.sqrt(6.5e6 / (sc.W * sc.H)));
-  base = base || document.createElement('canvas');
-  base.width = Math.round(sc.W * baseZ); base.height = Math.round(sc.H * baseZ);
-  const g = base.getContext('2d'); g.setTransform(baseZ, 0, 0, baseZ, 0, 0); drawScene(g, sc);
-  sharp = null; anim = null;
+// Pictures: a photograph, plus a small see-through picture of the dog laid over it.
+const pictures = new Map();
+function picture(src) {
+  if (!pictures.has(src)) {
+    pictures.set(src, new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { pictures.delete(src); no(new Error(src)); }; i.src = src; }));
+    if (pictures.size > 8) pictures.delete(pictures.keys().next().value);
+  }
+  return pictures.get(src);
+}
+const photoOf = n => `photos/${LEVELS[n - 1].scene}.jpg`, dogOf = n => `dogs/${n}.webp`;
+async function load(n, demo) {
+  const [photo, dog] = await Promise.all([picture(photoOf(n)), demo ? null : picture(dogOf(n))]);
+  return { n, demo, photo, dog, W: photo.naturalWidth, H: photo.naturalHeight, target: LEVELS[n - 1], par: Math.round(20 + 70 * (n - 1) / LEVELS.length) };
 }
 function draw() {
   frame = 0; if (!sc) return;
   const k = cam.z * dpr;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (sharp && sharp.x === cam.x && sharp.y === cam.y && sharp.z === cam.z) ctx.drawImage(sharp.c, 0, 0);
-  else {
-    ctx.fillStyle = '#d92b28'; ctx.fillRect(0, 0, view.width, view.height);
-    ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k); ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(base, 0, 0, sc.W, sc.H);
-    clearTimeout(sharpTimer); if (k > baseZ * 1.08 && !anim) sharpTimer = setTimeout(sharpen, 140);
-  }
-  ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
+  ctx.fillStyle = '#17151a'; ctx.fillRect(0, 0, view.width, view.height);
+  ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k); ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(sc.photo, 0, 0);
+  if (sc.dog) { const [x, y, w, h] = sc.target.at; ctx.drawImage(sc.dog, x, y, w, h); }
   ctx.lineCap = 'round';
-  for (const m of misses) { const s = 9 / cam.z; for (const [c, w] of [['#fff', 8], ['#d92b28', 4]]) { ctx.strokeStyle = c; ctx.lineWidth = w / cam.z; ctx.beginPath(); ctx.moveTo(m.x - s, m.y - s); ctx.lineTo(m.x + s, m.y + s); ctx.moveTo(m.x + s, m.y - s); ctx.lineTo(m.x - s, m.y + s); ctx.stroke(); } }
+  for (const m of misses) { const s = 9 / cam.z; for (const [c, w] of [['#fff', 8], ['#e0322d', 4]]) { ctx.strokeStyle = c; ctx.lineWidth = w / cam.z; ctx.beginPath(); ctx.moveTo(m.x - s, m.y - s); ctx.lineTo(m.x + s, m.y + s); ctx.moveTo(m.x + s, m.y - s); ctx.lineTo(m.x - s, m.y + s); ctx.stroke(); } }
   if (ring) {
     ctx.fillStyle = 'rgba(43,34,51,.62)'; ctx.beginPath(); ctx.rect(cam.x - 9, cam.y - 9, vw / cam.z + 18, vh / cam.z + 18); ctx.moveTo(ring.x + ring.r, ring.y); ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2); ctx.fill('evenodd');
     ctx.strokeStyle = '#ffcf3f'; ctx.lineWidth = 6 / cam.z; ctx.beginPath(); ctx.arc(ring.x, ring.y, ring.r, 0, 7); ctx.stroke();
   }
 }
 const paint = () => { frame = frame || requestAnimationFrame(draw); };
-function sharpen() { // redraw the visible part at full screen resolution once the picture is still
-  if (!sc || down.size || anim) return;
-  const c = sharp ? sharp.c : document.createElement('canvas'); c.width = view.width; c.height = view.height;
-  const g = c.getContext('2d'), k = cam.z * dpr; g.fillStyle = '#d92b28'; g.fillRect(0, 0, c.width, c.height);
-  g.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
-  drawScene(g, sc, { x: Math.max(0, cam.x), y: Math.max(0, cam.y), w: vw / cam.z, h: vh / cam.z + Math.min(0, cam.y) });
-  sharp = { c, ...cam }; paint();
-}
 function resize() {
   const cx = cam.x + vw / cam.z / 2, cy = cam.y + vh / cam.z / 2;
   vw = innerWidth; vh = innerHeight; dpr = Math.min(3, devicePixelRatio || 1);
-  view.width = Math.round(vw * dpr); view.height = Math.round(vh * dpr); sharp = null;
+  view.width = Math.round(vw * dpr); view.height = Math.round(vh * dpr);
   if (sc) { cam.x = cx - vw / cam.z / 2; cam.y = cy - vh / cam.z / 2; clampCam(); draw(); }
 }
 function zoomAt(px, py, f) {
@@ -73,10 +67,6 @@ function flyTo(x, y, z) {
   const to = { x: x - vw / z / 2, y: y - vh * .4 / z, z }, from = { ...cam }, t0 = performance.now(), ms = calm ? 1 : 650;
   anim = now => { const t = Math.min(1, (now - t0) / ms), e = 1 - (1 - t) ** 3; for (const k of ['x', 'y', 'z']) cam[k] = from[k] + (to[k] - from[k]) * e; clampCam(); if (t === 1) anim = null; else requestAnimationFrame(n => anim && anim(n)); draw(); };
   requestAnimationFrame(n => anim && anim(n));
-}
-function portrait(id) {
-  const c = $(id), g = c.getContext('2d'), k = c.width / 74; g.clearRect(0, 0, c.width, c.height);
-  g.setTransform(k, 0, 0, k, c.width / 2, c.height * .94); g.lineJoin = 'round'; drawDog(g, { ...MY_DOG, size: 1.25 }, 'sit');
 }
 
 /* ---------- play ---------- */
@@ -92,17 +82,20 @@ function show(m) {
 function home() {
   show('home'); say(''); misses = []; ring = null;
   const n = reached(); $('play').textContent = `Play level ${n}`;
-  load(n, true); cam.z = Math.max(minZ(), .75); cam.x = sc.W * .1; cam.y = 0; clampCam(); draw();
+  sc = null; const mine = ++turn;
+  load(n, true).then(p => { if (mine !== turn) return; sc = p; cam.z = minZ(); cam.x = (sc.W - vw / cam.z) / 2; cam.y = 0; clampCam(); draw(); }, () => {});
 }
 function start(n) {
-  level = n; const q = levelInfo(n);
-  show('play'); $('lvl').textContent = `Level ${n}`; $('title').textContent = q.title; $('clock').textContent = '0:00';
-  $('hint').textContent = 'Hint'; $('hint').disabled = false; say('Drawing the picture…', 60000);
+  level = n; const mine = ++turn, q = LEVELS[n - 1];
+  show('play'); $('lvl').textContent = `Level ${n}`; $('title').textContent = SCENES[q.scene].name; $('clock').textContent = '0:00';
+  $('hint').textContent = 'Hint'; $('hint').disabled = false; say('Loading the photo…', 60000);
   time = wrong = hints = 0; misses = []; ring = null;
-  setTimeout(() => { if (mode !== 'play' || level !== n) return;
-    load(n); cam.z = minZ(); cam.x = (sc.W - vw / cam.z) / 2; cam.y = -topPad() / cam.z; clampCam(); draw(); last = performance.now(); view.focus({ preventScroll: true });
-    say(n === 1 ? 'Drag to look around, pinch to zoom, tap the dog' : n === 8 ? 'Watch out: some dogs look the same but have no red bandana' : '', 5000);
-  }, 40);
+  sc = null; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#17151a'; ctx.fillRect(0, 0, view.width, view.height);
+  load(n).then(p => { if (mine !== turn) return;
+    sc = p; cam.z = minZ(); cam.x = (sc.W - vw / cam.z) / 2; cam.y = -topPad() / cam.z; clampCam(); draw(); last = performance.now(); view.focus({ preventScroll: true });
+    say(n === 1 ? 'Drag to look around, pinch to zoom, tap the dog' : '', 5000);
+    if (n < LEVELS.length) { picture(photoOf(n + 1)).catch(() => {}); picture(dogOf(n + 1)).catch(() => {}); }
+  }, () => { if (mine === turn) say('This photo did not load. Check the connection, then open the level again.', 60000); });
 }
 setInterval(() => { // the clock stops while the page is hidden
   const now = performance.now();
@@ -111,17 +104,16 @@ setInterval(() => { // the clock stops while the page is hidden
 }, 250);
 function tap(px, py) {
   if (mode !== 'play' || !sc || sc.demo || sc.n !== level) return;
-  const x = cam.x + px / cam.z, y = cam.y + py / cam.z, d = sc.target, slack = Math.min(16, 10 / cam.z);
+  const x = cam.x + px / cam.z, y = cam.y + py / cam.z, [bx, by, bw, bh] = sc.target.box, slack = Math.max(4, 12 / cam.z);
   if (y < 0) return;
-  if (Math.abs(x - d.x) < 25 * MY_DOG.size + slack && y > d.y - 50 * MY_DOG.size - slack && y < d.y + 5 + slack) return win();
+  if (x > bx - slack && x < bx + bw + slack && y > by - slack && y < by + bh + slack) return win();
   wrong++; time += 5; misses.push({ x, y }); if (misses.length > 12) misses.shift();
-  const near = sc.items.filter(o => o.dog && Math.abs(o.x - x) < 26 && y > o.y - 52 && y < o.y + 6).pop();
-  say(near ? (near.twin ? 'So close! That one has no red bandana. 5 seconds added' : 'Wrong dog! 5 seconds added') : 'Not here. 5 seconds added'); paint();
+  say('Not here. 5 seconds added'); paint();
 }
 function hint() {
   if (mode !== 'play' || !sc || sc.demo || sc.n !== level || hints > 2) return;
-  hints++; const r = [Math.max(260, sc.W * .17), 170, 60][hints - 1], a = Math.random() * 7, f = Math.random() * .6 * r, d = sc.target;
-  ring = { x: d.x + Math.cos(a) * f, y: d.y - 20 + Math.sin(a) * f, r };
+  hints++; const [bx, by, bw, bh] = sc.target.box, big = Math.max(bw, bh), r = [Math.max(sc.W * .17, big * 1.5), Math.max(sc.W * .08, big), big * .75][hints - 1], a = Math.random() * 7, f = hints > 2 ? 0 : Math.random() * .6 * (r - big / 2);
+  ring = { x: bx + bw / 2 + Math.cos(a) * f, y: by + bh / 2 + Math.sin(a) * f, r };
   say(['Somewhere in this circle', 'Getting warmer', 'Right here!'][hints - 1]);
   $('hint').textContent = hints < 3 ? 'Hint ' + (hints + 1) : 'Hint'; $('hint').disabled = hints > 2;
   flyTo(ring.x, ring.y, Math.min(vw, vh * .7) / (r * 2.3));
@@ -130,11 +122,11 @@ const STAR = c => `<svg viewBox="0 0 24 24" class="${c}"><path d="M12 2.500l3 6.
 function win() {
   const byTime = time <= sc.par ? 3 : time <= sc.par * 2.5 ? 2 : 1, stars = Math.max(1, byTime - hints);
   save.stars[level] = Math.max(starsOf(level), stars); keep();
-  const d = sc.target; misses = []; ring = { x: d.x, y: d.y - 24, r: 52 }; show('won'); say(''); bark();
+  const [bx, by, bw, bh] = sc.target.box, r = Math.max(bw, bh) * .72; misses = []; ring = { x: bx + bw / 2, y: by + bh / 2, r }; show('won'); say(''); bark();
   $('stars').innerHTML = [1, 2, 3].map(i => STAR(i <= stars ? 'got' : '')).join(''); $('stars').setAttribute('aria-label', `${stars} of 3 stars`);
   $('wonText').textContent = `${clock(time)}${wrong ? `, with ${wrong} wrong ${wrong > 1 ? 'taps' : 'tap'}` : ''}${hints ? `, ${hints} ${hints > 1 ? 'hints' : 'hint'}` : ''}. ${stars === 3 ? 'Full marks!' : hints ? 'Fewer hints earn more stars.' : `Three stars takes ${clock(sc.par)} or less.`}`;
-  $('next').textContent = level < LEVELS ? 'Next level' : 'All levels';
-  flyTo(d.x, d.y - 20, 2.2); $('next').focus({ preventScroll: true });
+  $('next').textContent = level < LEVELS.length ? 'Next level' : 'All levels';
+  flyTo(ring.x, ring.y, Math.min(vw, vh * .6) / (r * 2.6)); $('next').focus({ preventScroll: true });
 }
 let audio;
 function bark() {
@@ -146,8 +138,8 @@ function bark() {
 }
 function levels() {
   show('levels'); const top = reached(); let total = 0;
-  $('grid').innerHTML = Array.from({ length: LEVELS }, (_, i) => { const n = i + 1, s = starsOf(n); total += s; return `<button data-n="${n}" ${n > top ? 'disabled' : ''} class="${n === top ? 'now' : ''}" aria-label="Level ${n}, ${n > top ? 'locked' : s ? s + ' of 3 stars' : 'not found yet'}">${n}<small>${'★'.repeat(s)}</small></button>`; }).join('');
-  $('total').textContent = `${total} of ${LEVELS * 3} stars`; $('levels').scrollTop = 0;
+  $('grid').innerHTML = Array.from({ length: LEVELS.length }, (_, i) => { const n = i + 1, s = starsOf(n); total += s; return `<button data-n="${n}" ${n > top ? 'disabled' : ''} class="${n === top ? 'now' : ''}" aria-label="Level ${n}, ${n > top ? 'locked' : s ? s + ' of 3 stars' : 'not found yet'}">${n}<small>${'★'.repeat(s)}</small></button>`; }).join('');
+  $('total').textContent = `${total} of ${LEVELS.length * 3} stars`; $('levels').scrollTop = 0;
   const b = $('grid').children[top - 1]; if (top > 30) b.scrollIntoView({ block: 'center' });
 }
 
@@ -177,9 +169,11 @@ $('sound').onclick = () => { save.sound = !save.sound; keep(); soundUi(); bark()
 $('play').onclick = () => start(reached());
 $('toLevels').onclick = levels; $('closeLevels').onclick = home; $('toHome').onclick = home;
 $('hint').onclick = hint; $('again').onclick = () => start(level);
-$('next').onclick = () => level < LEVELS ? start(level + 1) : levels();
+$('next').onclick = () => level < LEVELS.length ? start(level + 1) : levels();
 $('grid').onclick = e => { const b = e.target.closest('button'); if (b) start(Number(b.dataset.n)); };
 addEventListener('resize', resize);
 
-soundUi(); portrait('homeDog'); portrait('barDog'); resize(); home();
+$('count').textContent = `${LEVELS.length} levels in ${Object.keys(SCENES).length} real photos. Find my dog in every one.`;
+$('creditList').replaceChildren(...Object.values(SCENES).map(c => { const li = document.createElement('li'), a = document.createElement('a'); a.href = c.page; a.textContent = c.title; li.append(a, ` by ${c.artist || 'unknown'}, ${c.licence}`); return li; }));
+soundUi(); resize(); home();
 }
