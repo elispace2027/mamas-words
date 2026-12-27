@@ -1,7 +1,7 @@
 {
 const $ = id => document.getElementById(id), view = $('view'), ctx = view.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const KEY = 'find-my-dog-photos';
+const KEY = 'find-my-dog-crowds';
 let save = { stars: {}, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
@@ -23,7 +23,7 @@ function clampCam() {
   cam.x = Math.min(sc.W - vw / cam.z, Math.max(0, cam.x));
   cam.y = Math.min(sc.H - vh / cam.z + (mode === 'won' ? vh * .45 / cam.z : 0), Math.max(-topPad() / cam.z, cam.y)); // room for the Found box
 }
-// Pictures: a photograph, plus a small see-through picture of the dog laid over it.
+// Pictures: a photograph, plus small see-through pictures of the dog and the lookalikes laid over it.
 const pictures = new Map();
 function picture(src) {
   if (!pictures.has(src)) {
@@ -32,10 +32,10 @@ function picture(src) {
   }
   return pictures.get(src);
 }
-const photoOf = n => `photos/${LEVELS[n - 1].scene}.jpg`, dogOf = n => `dogs/sheet${Math.ceil(n / 20)}.webp`;
+const photoOf = n => `photos/${LEVELS[n - 1].scene}.jpg`, dogOf = n => `dogs/sheet${Math.ceil(n / SHEET)}.webp`;
 async function load(n, demo) {
   const [photo, dog] = await Promise.all([picture(photoOf(n)), demo ? null : picture(dogOf(n))]);
-  return { n, demo, photo, dog, W: photo.naturalWidth, H: photo.naturalHeight, target: LEVELS[n - 1], par: Math.round(20 + 70 * (n - 1) / LEVELS.length) };
+  return { n, demo, photo, dog, W: photo.naturalWidth, H: photo.naturalHeight, target: LEVELS[n - 1], par: Math.round(30 + 90 * (n - 1) / LEVELS.length) };
 }
 function draw() {
   frame = 0; if (!sc) return;
@@ -44,7 +44,7 @@ function draw() {
   ctx.fillStyle = '#17151a'; ctx.fillRect(0, 0, view.width, view.height);
   ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k); ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(sc.photo, 0, 0);
-  if (sc.dog) { const [x, y, w, h] = sc.target.at; ctx.drawImage(sc.dog, ...sc.target.cut, w, h, x, y, w, h); }
+  if (sc.dog) for (const { at: [x, y, w, h], cut } of sc.target.dogs) ctx.drawImage(sc.dog, ...cut, w, h, x, y, w, h);
   ctx.lineCap = 'round';
   for (const m of misses) { const s = 9 / cam.z; for (const [c, w] of [['#fff', 8], ['#e0322d', 4]]) { ctx.strokeStyle = c; ctx.lineWidth = w / cam.z; ctx.beginPath(); ctx.moveTo(m.x - s, m.y - s); ctx.lineTo(m.x + s, m.y + s); ctx.moveTo(m.x + s, m.y - s); ctx.lineTo(m.x - s, m.y + s); ctx.stroke(); } }
   if (ring) {
@@ -106,11 +106,14 @@ setInterval(() => { // the clock stops while the page is hidden
 }, 250);
 function tap(px, py) {
   if (mode !== 'play' || !sc || sc.demo || sc.n !== level) return;
-  const x = cam.x + px / cam.z, y = cam.y + py / cam.z, [bx, by, bw, bh] = sc.target.box, slack = Math.max(4, 12 / cam.z);
+  const x = cam.x + px / cam.z, y = cam.y + py / cam.z;
   if (y < 0) return;
-  if (x > bx - slack && x < bx + bw + slack && y > by - slack && y < by + bh + slack) return win();
+  // How far the tap is from a dog's box: 0 inside it. The nearest dog wins, so a tap on a lookalike beside mine does not count.
+  const off = ([bx, by, bw, bh]) => Math.hypot(Math.max(bx - x, 0, x - bx - bw), Math.max(by - y, 0, y - by - bh)), slack = Math.max(4, 12 / cam.z);
+  const mine = off(sc.target.box), other = Math.min(Infinity, ...sc.target.others.map(off));
+  if (mine <= slack && (mine === 0 || mine <= other)) return win();
   wrong++; time += 5; misses.push({ x, y }); if (misses.length > 12) misses.shift();
-  say('Not here. 5 seconds added'); paint();
+  say(other <= slack ? 'A lookalike! Not my dog. 5 seconds added' : 'Not here. 5 seconds added'); paint();
 }
 function hint() {
   if (mode !== 'play' || !sc || sc.demo || sc.n !== level || hints > 2) return;
@@ -175,7 +178,7 @@ $('next').onclick = () => level < LEVELS.length ? start(level + 1) : levels();
 $('grid').onclick = e => { const b = e.target.closest('button'); if (b) start(Number(b.dataset.n)); };
 addEventListener('resize', resize);
 
-$('count').textContent = `${LEVELS.length} levels in ${Object.keys(SCENES).length} real photos. Find my dog in every one.`;
-$('creditList').replaceChildren(...Object.values(SCENES).map(c => { const li = document.createElement('li'), a = document.createElement('a'); a.href = c.page; a.textContent = c.title; li.append(a, ` by ${c.artist || 'unknown'}, ${c.licence}`); return li; }));
+$('count').textContent = `${LEVELS.length} levels in ${Object.keys(SCENES).length} crowded real photos, full of lookalikes. Find my dog in every one.`;
+$('creditList').replaceChildren(...[...Object.values(SCENES), ...LOOKALIKES].map(c => { const li = document.createElement('li'), a = document.createElement('a'); a.href = c.page; a.textContent = c.title; li.append(a, ` by ${c.artist || 'unknown'}, ${c.licence}`); return li; }));
 soundUi(); resize(); home();
 }
