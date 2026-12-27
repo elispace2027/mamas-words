@@ -35,7 +35,6 @@ background:repeating-linear-gradient(0deg,#0000 0 5px,#ffffff0b 5px 6px),repeati
 #board .on .face,.lb .on .face{fill:var(--gold)}#board .hint .face{fill:#9fe6ff}
 #thread,.lb polyline{fill:none;stroke:var(--red);stroke-width:13;stroke-linecap:round;stroke-linejoin:round}
 #board g,#board text,.lb g,.lb text{transition:transform .11s ease-out}#board .on,.lb .on{transform:translateY(-8px) scale(1.09)}
-#board.deal g,#board.deal text{animation:land .55s var(--d) cubic-bezier(.3,1.5,.6,1) backwards}@keyframes land{from{transform:translate(var(--x),var(--y)) rotate(var(--a)) scale(.8)}}
 #bubble{position:fixed;z-index:3;transform:translateX(-50%);max-width:calc(100vw - 16px);pointer-events:none;background:var(--gold);color:var(--ink);border-radius:16px;padding:5px 18px;font-weight:700;font-size:clamp(26px,4.6vh,42px);line-height:1.15;letter-spacing:.03em;white-space:nowrap;box-shadow:0 4px 0 #0d1a6699}
 #bubble small{font-size:.55em;font-weight:600;letter-spacing:0;margin-left:10px}#bubble.yes{background:#14713a;color:#fff}#bubble.no{background:#b3200f;color:#fff}
 .shake{animation:sh .3s}@keyframes sh{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
@@ -99,8 +98,7 @@ html{background:var(--blue)}#edge{position:fixed;left:0;right:0;bottom:0;height:
 #gcode{font-size:44px;font-weight:700;letter-spacing:.12em;line-height:1;-webkit-user-select:text;user-select:text}
 #who{list-style:none;margin:0;padding:0}#who li{background:#fff;color:var(--ink);border-radius:999px;padding:6px 14px}#who li.busy{background:var(--rose)}
 #count{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:var(--blue);color:#fff;overflow:hidden;align-content:center;gap:3vh}#cnum{font-size:min(22vw,15vh);font-weight:700;line-height:1}
-#shaker{width:min(86vw,64vh);height:min(86vw,64vh);overflow:visible;display:block}#shaker g,#shaker text{transition:transform .12s linear}#shaker.calm g,#shaker.calm text{transition:transform .3s cubic-bezier(.3,1.5,.6,1)}
-#shaker .all{transform-origin:50% 50%}#shaker.rock .all{animation:rock .26s linear infinite}@keyframes rock{0%,100%{transform:none}25%{transform:translate(-9px,4px) rotate(-1.6deg)}50%{transform:translate(3px,-7px)}75%{transform:translate(9px,3px) rotate(1.6deg)}}
+#shaker{position:relative;width:min(86vw,64vh);height:min(86vw,64vh)}#shaker svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#shaker canvas{position:absolute;left:-12.5%;top:-12.5%;width:125%;height:125%}
 .lid{transition:transform .5s cubic-bezier(.4,0,.3,1),opacity .4s!important}.lid.up{transform:translateY(-125%);opacity:0}
 #lesson{position:fixed;inset:0;z-index:5;background:var(--blue);color:#fff;overflow:auto;display:grid;padding:calc(16px + var(--t)) calc(16px + var(--r)) calc(18px + var(--b)) calc(16px + var(--l))}#lesson>div{margin:auto;display:grid;gap:clamp(8px,2vh,20px);justify-items:center;text-align:center;max-width:560px}
 .lb{width:min(82vw,46vh);height:min(82vw,46vh);overflow:visible}.lb .hand{transition:transform .42s ease-in-out,opacity .2s}#lword{font-size:clamp(24px,4.4vh,40px);font-weight:700;line-height:1.15;min-height:1.5em;padding:3px 18px;border-radius:16px;letter-spacing:.03em}#lword:not(:empty){background:var(--gold);color:var(--ink)}#lword.yes{background:#14713a!important;color:#fff!important}
@@ -202,7 +200,7 @@ padding:calc(18px + var(--t)) calc(20px + var(--r)) calc(24px + var(--b)) calc(2
 <section id="def" role="dialog" aria-label="Dictionary" hidden></section>
 <div id="bubble" aria-hidden="true" hidden></div>
 <section id="lesson" hidden aria-label="How to swipe"><div><h2>Swipe to spell a word</h2><div id="lword" aria-hidden="true"></div><svg class="lb" viewBox="0 0 416 416" aria-hidden="true"></svg><p>Slide across letters that touch, in any direction. Lift your finger to add the word.</p><button class="go" id="lgo">Skip</button></div></section>
-<div id="count" hidden><b id="cnum" role="status"></b><svg id="shaker" aria-hidden="true"></svg></div>
+<div id="count" hidden><b id="cnum" role="status"></b><div id="shaker" aria-hidden="true"></div></div>
 <div id="edge"></div>
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/nostr.min.js"></script>
@@ -260,7 +258,7 @@ const letter=(t,x,y,c='')=>`<text x="${x}" y="${y+18}" font-size="${t.length>1?4
 const spin=()=>(Math.random()-.5)*2;
 const lab=t=>t==='qu'?'Qu':t.toUpperCase();
 const xy=i=>[(i%S.n)*100+58,(i/S.n|0)*100+58];
-const art=(n,b,gold=-1)=>{const o=b.map((_,i)=>{const[x,y]=[i%n*100+58,(i/n|0)*100+58];return`style="transform-origin:${x}px ${y}px;--x:${spin()*26|0}px;--y:${spin()*26|0}px;--a:${spin()*200|0}deg;--d:${Math.random()*.25}s"`});
+const art=(n,b,gold=-1)=>{const o=b.map((_,i)=>{const[x,y]=[i%n*100+58,(i/n|0)*100+58];return`style="transform-origin:${x}px ${y}px"`});
   return tray(n)+b.map((t,i)=>`<g data-i="${i}" ${o[i]}>${cube(i%n*100+58,(i/n|0)*100+58,39,i===gold)}</g>`).join('')+'<polyline/>'+b.map((t,i)=>letter(t,i%n*100+58,(i/n|0)*100+58,o[i])).join('')};
 function draw(){const w=S.n*100+16,sv=$('board');sv.setAttribute('viewBox',`0 0 ${w} ${w}`);
   sv.innerHTML=art(S.n,S.board,S.mode==='trace'&&S.phase!=='over'?S.gold:-1);sv.querySelector('polyline').id='thread';
@@ -273,18 +271,68 @@ let bubT=0;function bubble(w,c='',why=''){const el=$('bubble');clearTimeout(bubT
   const b=$('board').getBoundingClientRect(),h=el.offsetHeight,v=window.visualViewport,end=v?v.offsetTop+v.height:innerHeight;let y=b.top-h-10,x=b.left+b.width/2;
   if(y<4){y=b.bottom+6;if(y+h>end){const m=$('typer').getBoundingClientRect();y=$('tmsg').getBoundingClientRect().top;x=m.left+m.width/2}}   // no room above or below: use the panel beside it
   const half=el.offsetWidth/2+8;el.style.top=y+'px';el.style.left=Math.max(half,Math.min(innerWidth-half,x))+'px';if(c)bubT=setTimeout(()=>el.hidden=true,1300)}
-// The box is covered and shaken during the countdown. Its letters are stand-ins: the real board stays hidden until the count ends.
-let shakeAt=-1;function shaker(n){const sv=$('shaker'),w=n*100+16;shakeAt=-1;sv.className.baseVal='calm';sv.setAttribute('viewBox',`0 0 ${w} ${w}`);
-  sv.innerHTML=`<g class="all">${art(n,Array.from({length:n*n},()=>BAG[Math.random()*BAG.length|0]))}<g class="lid up"><rect x="-9" y="-9" width="${w+18}" height="${w+14}" rx="38" fill="#ffd9e8" fill-opacity=".26" stroke="#fff" stroke-opacity=".85" stroke-width="5"/><path d="M26 ${w*.42}V52Q26 24 54 24H${w*.4}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="11" stroke-linecap="round"/></g></g>`;
-  sv.getBoundingClientRect()}
-function shakeStep(ms){const sv=$('shaker'),k=ms<150?0:ms<650?1:ms<2450?2+Math.floor((ms-650)/120):99;if(k===shakeAt)return;shakeAt=k;const lid=sv.querySelector('.lid');lid.classList.toggle('up',!k);
-  const on=k>1&&k<99;sv.classList.toggle('rock',on);sv.classList.toggle('calm',!on);const q=sv.querySelectorAll('[data-i]'),tx=sv.querySelectorAll('text');if(on&&k%2)beep(150+Math.random()*130,.035);
-  q.forEach((g,i)=>{const t=on?`translate(${spin()*20|0}px,${spin()*20|0}px) rotate(${spin()*75|0}deg) scale(${.84+Math.random()*.16})`:'';g.style.transform=tx[i].style.transform=t;if(on&&Math.random()<.35)tx[i].textContent=lab(BAG[Math.random()*BAG.length|0])})}
-// The count is over: the box moves to its place on the page, the cubes drop in and the cover lifts away.
-function reveal(from){const b=$('board'),to=b.getBoundingClientRect();b.classList.add('deal');setTimeout(()=>b.classList.remove('deal'),1000);if(!to.width||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+// The covered box, shaken during the countdown. Solid cubes with a letter on every side are thrown about in
+// 3D: x runs right, y down and z up towards the player. Other letters show until the last moment, when each
+// cube rolls the real board's letter up from underneath as it drops into its place.
+const FACE=[[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[0,1,0],[1,0,0]],[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,0,1],[0,1,0]],[[0,1,0],[0,0,1],[1,0,0]],[[0,-1,0],[1,0,0],[0,0,1]]];
+const qmul=(a,b)=>[a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]];
+const qunit=q=>{const l=Math.hypot(...q)||1;return q.map(v=>v/l)};
+const qrot=(q,[x,y,z])=>{const[w,a,b,c]=q,t=2*(b*z-c*y),u=2*(c*x-a*z),v=2*(a*y-b*x);return[x+w*t+b*v-c*u,y+w*u+c*t-a*v,z+w*v+a*u-b*t]};
+// The turn that brings a face to the top with its letter upright.
+const upright=FACE.map(([n,u,v])=>{for(const w of[-1,0,1])for(const x of[-1,0,1])for(const y of[-1,0,1])for(const z of[-1,0,1]){if(!(w||x||y||z))continue;const q=qunit([w,x,y,z]);if(qrot(q,n)[2]>.99&&qrot(q,u)[0]>.99&&qrot(q,v)[1]>.99)return q}});
+const qmix=(a,b,t)=>{let d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3];if(d<0){b=b.map(v=>-v);d=-d}if(d>.9995)return qunit(a.map((v,i)=>v+(b[i]-v)*t));const o=Math.acos(d),k=Math.sin(o),p=Math.sin((1-t)*o)/k,r=Math.sin(t*o)/k;return a.map((v,i)=>v*p+b[i]*r)};
+let clackAt=0;function clack(v){const now=performance.now();if(!S.sound||!ac||ac.state!=='running'||now-clackAt<38)return;clackAt=now;try{const n=ac.sampleRate*.03|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=spin()*(1-i/n)**3;
+  const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='bandpass';f.Q.value=1.4;f.frequency.value=1100+Math.random()*1500;g.gain.value=Math.min(.5,v);s.connect(f).connect(g).connect(ac.destination);s.start()}catch{}}
+const SHAKE=[380,2170],LAND=640,H3=39;   // when the shaking starts and stops, how long a cube takes to land, half a cube
+let shook=0;function shaker(n,board){const el=$('shaker'),w=n*100+16,pick=()=>BAG[Math.random()*BAG.length|0],still=matchMedia('(prefers-reduced-motion:reduce)').matches;cancelAnimationFrame(shook);
+  el.innerHTML=`<svg viewBox="0 0 ${w} ${w}">${tray(n)}</svg><canvas></canvas><svg viewBox="0 0 ${w} ${w}"><g class="lid up"><rect x="-9" y="-9" width="${w+18}" height="${w+14}" rx="38" fill="#ffd9e8" fill-opacity=".2" stroke="#fff" stroke-opacity=".85" stroke-width="5"/><path d="M26 ${w*.42}V52Q26 24 54 24H${w*.4}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="11" stroke-linecap="round"/></g></svg>`;
+  el.style.transform='';const lid=el.querySelector('.lid'),c=el.querySelector('canvas'),x=c.getContext('2d'),px=Math.min(2,devicePixelRatio||1)*el.clientWidth*1.25;c.width=c.height=Math.round(px);const K=px/(w*1.25),O=w*.125,mid=w/2;
+  const q0=()=>upright[0],cubes=Array.from({length:n*n},(_,i)=>({p:[i%n*100+58,(i/n|0)*100+58,H3],v:[0,0,0],q:q0(),o:[0,0,0],t:FACE.map(pick)}));
+  const box=s=>{const m=Math.min(1,(s-SHAKE[0]/1000)*5,(SHAKE[1]/1000-s)*5);return m<=0?[0,0]:[m*13*Math.sin(s*27),m*8*Math.sin(s*19+1)]};
+  let at=0,landing=false;
+  // One small step of the tumble: gravity, the box's own movement, the walls, floor and cover, then cube against cube.
+  const step=(s,d)=>{const a=box(s-d),b=box(s),e=box(s+d),ax=-(e[0]-2*b[0]+a[0])/d/d*.75,ay=-(e[1]-2*b[1]+a[1])/d/d*.75,top=n>4?215:235;
+    for(const k of cubes){const{p,v,o}=k;v[0]+=ax*d;v[1]+=ay*d;v[2]-=2500*d;for(let i=0;i<3;i++)p[i]+=v[i]*d;
+      if(p[2]<H3+7){const hit=-v[2];p[2]=H3+7;v[2]=hit>60?hit*.35:0;v[0]*=.985;v[1]*=.985;const g=.16;o[0]+=(-v[1]/45-o[0])*g;o[1]+=(v[0]/45-o[1])*g;o[2]*=.95;if(hit>330)clack(hit/3000);
+        if(Math.random()<d*9){v[2]=420+Math.random()*430;v[0]+=spin()*170;v[1]+=spin()*170;o[0]+=spin()*7;o[1]+=spin()*7;o[2]+=spin()*4}}
+      if(p[2]>top){p[2]=top;v[2]=-Math.abs(v[2])*.4}
+      for(const i of[0,1]){const lo=60,hi=w-60;if(p[i]<lo||p[i]>hi){const f=p[i]<lo?1:-1,h=Math.abs(v[i]);p[i]=f>0?lo:hi;v[i]=f*h*.5;o[i?0:1]+=f*v[2]/160;if(h>260)clack(h/2600)}}
+      const l=Math.hypot(...o);if(l>13)for(let i=0;i<3;i++)o[i]*=13/l;
+      k.q=qunit(k.q.map((z,i)=>z+qmul([0,...o],k.q)[i]*d/2))}
+    for(let i=0;i<cubes.length;i++)for(let j=0;j<i;j++){const A=cubes[i],B=cubes[j],z=[0,1,2].map(m=>A.p[m]-B.p[m]),l=Math.hypot(...z)||1,gap=94-l;if(gap<=0)continue;const u=z.map(m=>m/l),rel=[0,1,2].map(m=>A.v[m]-B.v[m]),vn=rel[0]*u[0]+rel[1]*u[1]+rel[2]*u[2];
+      for(let m=0;m<3;m++){A.p[m]+=u[m]*gap*.3;B.p[m]-=u[m]*gap*.3}
+      if(vn<0){const f=-vn*.68;for(let m=0;m<3;m++){A.v[m]+=u[m]*f;B.v[m]-=u[m]*f}   // the glancing part of a knock sets both spinning
+        const t=rel.map((r,m)=>r-vn*u[m]),y=[u[1]*t[2]-u[2]*t[1],u[2]*t[0]-u[0]*t[2],u[0]*t[1]-u[1]*t[0]];for(let m=0;m<3;m++){A.o[m]+=y[m]/170;B.o[m]+=y[m]/170}if(vn<-220)clack(-vn/2600)}}};
+  // Give each cube a nearby slot, and put that slot's real letter on a side that can't be seen right now.
+  const land=()=>{landing=true;const free=new Set(cubes),out=[];const pairs=[];cubes.forEach(k=>board.forEach((_,i)=>pairs.push([Math.hypot(k.p[0]-i%n*100-58,k.p[1]-(i/n|0)*100-58),k,i])));const done=new Set();
+    for(const[,k,i]of pairs.sort((a,b)=>a[0]-b[0])){if(!free.has(k)||done.has(i))continue;free.delete(k);done.add(i);const down=FACE.map(([m],f)=>[qrot(k.q,m)[2],f]).sort((a,b)=>a[0]-b[0]),f=down[Math.random()*2|0][1];k.t[f]=board[i];Object.assign(k,{from:[...k.p],q1:k.q,q2:upright[f],to:[i%n*100+58,(i/n|0)*100+58,H3],wait:Math.random()*150,hop:35+Math.random()*50,down:false})}};
+  const glide=(k,ms)=>{const u=Math.max(0,Math.min(1,(ms-SHAKE[1]-k.wait)/LAND)),r=Math.min(1,u/.82),f=1-(1-r)**1.9;k.q=qmix(k.q1,k.q2,f);for(const i of[0,1])k.p[i]=k.from[i]+(k.to[i]-k.from[i])*f;
+    // Drop, touch, and one small bounce.
+    k.p[2]=u<.82?k.to[2]+(k.from[2]-k.to[2])*(1-f)+k.hop*Math.sin(Math.PI*u/.82)+Math.sin(Math.PI*f)*16:k.to[2]+9*Math.sin(Math.PI*(u-.82)/.18);if(u>=.82&&!k.down){k.down=true;clack(.22)}};
+  const tint=v=>{const a=[134,146,212],m=Math.max(0,Math.min(1,v));return`rgb(${a.map(q=>q+(255-q)*m|0)})`};
+  const paint=ms=>{const flat=landing?Math.max(0,1-(ms-SHAKE[1])/(LAND+150)):1,P=flat/1500;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);
+    const at2=([a,b,z])=>{const h=z-2*H3,m=1+h*P;return[(mid+(a-mid)*m+O)*K,(mid+(b-mid)*m-h*.08+O)*K]};
+    // shadows on the floor of the box, softer and wider the higher the cube
+    for(const k of cubes){const h=k.p[2]-H3,[a,b]=at2([k.p[0]+h*.16,k.p[1]+h*.24,0]),R=(H3+4+h*.1)*K;if(h<2)continue;x.fillStyle=`rgba(6,10,50,${Math.max(.1,.42-h/700)})`;x.beginPath();x.ellipse(a,b,R,R,0,0,7);x.fill()}
+    x.lineJoin='round';const E=10,I=H3-E;
+    for(const k of[...cubes].sort((a,b)=>a.p[2]-b.p[2]+(Math.hypot(b.p[0]-mid,b.p[1]-mid)-Math.hypot(a.p[0]-mid,a.p[1]-mid))*.02)){
+      const seen=[];FACE.forEach(([m,u,v],f)=>{const N=qrot(k.q,m),U=qrot(k.q,u),V=qrot(k.q,v),C=k.p.map((z,i)=>z+N[i]*H3),[a,b]=at2(C),q=(s,t,g=1)=>at2(C.map((z,i)=>z-N[i]*(1-g)*E+U[i]*s+V[i]*t)),u1=q(H3,0),v1=q(0,H3),X=[(u1[0]-a)/H3,(u1[1]-b)/H3],Y=[(v1[0]-a)/H3,(v1[1]-b)/H3],area=(X[0]*Y[1]-X[1]*Y[0])/K/K;if(area>.02)seen.push({N,a,b,X,Y,area,f,edge:[[-I,-I],[I,-I],[I,I],[-I,I]].map(([s,t])=>q(s,t,0))})});
+      seen.sort((a,b)=>a.area-b.area);
+      // The body: each side drawn a little small, then thickened, which rounds every edge and corner.
+      for(const s of seen){const l=-.28*s.N[0]-.42*s.N[1]+.86*s.N[2];x.fillStyle=x.strokeStyle=tint(.12+.75*l);x.lineWidth=2*E*K;x.beginPath();s.edge.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.closePath();x.fill();x.stroke()}
+      for(const s of seen){const l=-.28*s.N[0]-.42*s.N[1]+.86*s.N[2],R=H3*.32,h=H3*(.93+.07*Math.max(0,s.N[2])**8);x.setTransform(...s.X,...s.Y,s.a,s.b);x.fillStyle=tint(.3+.85*l);x.beginPath();x.moveTo(-h+R,-h);x.arcTo(h,-h,h,h,R);x.arcTo(h,h,-h,h,R);x.arcTo(-h,h,-h,-h,R);x.arcTo(-h,-h,h,-h,R);x.fill();
+        x.globalAlpha=Math.max(0,Math.min(1,(s.area-.1)/.15));x.fillStyle='rgba(20,29,85,.06)';x.beginPath();x.arc(0,0,H3*.84,0,7);x.fill();const t=k.t[s.f];x.fillStyle='#141d55';x.font=`600 ${t.length>1?42:52}px Fredoka,"Arial Rounded MT Bold",ui-rounded,system-ui,sans-serif`;x.textAlign='center';x.fillText(lab(t),0,18);x.globalAlpha=1;x.setTransform(1,0,0,1,0,0)}}};
+  const t0=Date.now(),frame=()=>{const ms=Date.now()-t0;lid.classList.toggle('up',ms<30);
+    if(!still){const end=Math.min(ms,SHAKE[1])/1000;at=Math.max(at,SHAKE[0]/1000,end-.12);while(!landing&&at+1/120<=end){at+=1/120;step(at,1/120)}   // after a stall, skip ahead instead of racing
+      if(ms>=SHAKE[1]){if(!landing)land();cubes.forEach(k=>glide(k,ms))}
+      const[bx,by]=box(ms/1000);el.style.transform=bx||by?`translate(${bx*K/1.6}px,${by*K/1.6}px) rotate(${bx*.09}deg)`:'';paint(ms)}
+    if(!$('count').hidden&&ms<6000)shook=requestAnimationFrame(frame)};
+  el.getBoundingClientRect();frame()}
+// The count is over: the box moves to its place on the page, and the cover lifts away.
+function reveal(from){const b=$('board'),to=b.getBoundingClientRect();if(!to.width||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
   const k=from.width/to.width;b.animate?.([{transform:`translate(${from.left+from.width/2-to.left-to.width/2}px,${from.top+from.height/2-to.top-to.height/2}px) scale(${k})`},{transform:'none'}],{duration:420,easing:'cubic-bezier(.3,0,.2,1)'});
   const w=S.n*100+16,l=document.createElementNS('http://www.w3.org/2000/svg','rect');for(const[a,v]of Object.entries({x:0,y:0,width:w,height:w,rx:32,fill:'#ffd9e8','fill-opacity':.3,stroke:'#fff','stroke-width':5,'pointer-events':'none'}))l.setAttribute(a,v);b.append(l);
-  const gone=()=>l.remove();if(l.animate)l.animate([{transform:'none',opacity:1},{transform:`translateY(${-w*1.1}px)`,opacity:0}],{duration:600,easing:'ease-in',fill:'forwards'}).onfinish=gone;setTimeout(gone,900);[0,.09,.16,.26].forEach(t=>beep(210+t*300,.05,t))}
+  const gone=()=>l.remove();if(l.animate)l.animate([{transform:'none',opacity:1},{transform:`translateY(${-w*1.1}px)`,opacity:0}],{duration:600,easing:'ease-in',fill:'forwards'}).onfinish=gone;setTimeout(gone,900)}
 // A one-time lesson: a hand traces a word on a practice board.
 const LB=[...'ratoswlenuipdema'],LP=[4,5,10,11,7];let lessonT=0,lessonThen=null;
 function lesson(then){const el=$('lesson');lessonThen=then||null;if(!el.hidden)return;el.hidden=false;el.scrollTop=0;$('lgo').textContent='Skip';const sv=el.querySelector('.lb');
@@ -336,8 +384,8 @@ function run(on){S.run=on;awake(on);tick();save()}
 const cleanName=v=>String(v||'').replace(/\s+/g,' ').trim().slice(0,14);
 // Everyone, alone or in a group, starts through here: count down, then show the board.
 function begin(g){clearInterval(counting);if(room)closeRound();S.n=g.n;S.time=g.time;S.rules=g.rules;useRules();S.run=false;path=[];hint=[];$('check').hidden=$('final').hidden=$('profile').hidden=true;
-  endLesson();let c=3;const el=$('count'),num=$('cnum');el.hidden=false;num.textContent=c;shaker(g.n);beep(440);const t0=Date.now();
-  counting=setInterval(()=>{shakeStep(Date.now()-t0);const k=3-Math.floor((Date.now()-t0)/1000);if(k>0){if(k!==c){c=k;num.textContent=c;beep(440)}return}
+  endLesson();let c=3;const el=$('count'),num=$('cnum');el.hidden=false;num.textContent=c;shaker(g.n,g.board);beep(440);const t0=Date.now();
+  counting=setInterval(()=>{const k=3-Math.floor((Date.now()-t0)/1000);if(k>0){if(k!==c){c=k;num.textContent=c;beep(440)}return}
     clearInterval(counting);counting=0;const from=$('shaker').getBoundingClientRect();el.hidden=true;beep(880,.3);past=[];typed='';
     Object.assign(S,{board:g.board,ink:[],size:null,pages:[],pg:0,list:'',round:g.id,played:{board:g.board,n:g.n,rules:g.rules,code:g.group&&room?.code||''},done:false,sheets:{},found:[],cost:0,gold:-1,record:false,left:g.time*1000,endAt:g.group&&g.time?t0+3000+g.time*1000:0});$('list2').value='';dropShot();full=false;document.body.classList.remove('full');tell('Type a word, or swipe it on the board.');
     if(S.mode==='trace'){answers=solve(S.board,S.n);S.phase='play';moveGold()}else{S.phase='board';S.run=!!S.time;awake(S.run)}
