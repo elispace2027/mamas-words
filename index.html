@@ -97,7 +97,7 @@ padding:calc(18px + var(--t)) calc(20px + var(--r)) calc(24px + var(--b)) calc(2
 #typed{overflow-y:auto;align-content:start;touch-action:pan-y}#typer form button{background:var(--gold)}
 .chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:7px}.chips li{display:flex;align-items:center;background:#fff;border-radius:16px;overflow:hidden}
 .chips li>button{background:none;border-radius:0;min-height:44px;padding:6px 12px;color:inherit;font-weight:500;text-align:left}.chips li>button u{text-decoration-style:dotted;text-underline-offset:4px}.chips li>button+button{padding-left:4px}
-.chips li.no{background:#b3200f;color:#fff}.chips li.off{background:var(--rose)}.chips b{margin-left:6px}.chips li>.fix{background:var(--gold);color:var(--ink);padding-left:12px!important}
+.chips li.yes{background:#14713a;color:#fff}.chips li.no{background:#b3200f;color:#fff}.chips li.off{background:var(--rose)}.chips b{margin-left:6px}.chips li>.fix{background:var(--gold);color:var(--ink);padding-left:12px!important}
 #def{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(16px + var(--b));width:min(620px,calc(100vw - 32px));max-height:52vh;overflow:auto;touch-action:pan-y;background:var(--ink);color:#fff;border-radius:24px;padding:18px 20px}
 #def header{display:flex;justify-content:space-between;align-items:center;gap:12px}#def h2{font-size:32px;overflow-wrap:anywhere}#def a{color:var(--gold)}#def ol{margin:4px 0 0;padding-left:22px}#def h3{margin:10px 0 0;font-size:17px;color:var(--rose)}
 #strip button{margin-left:14px;font-size:17px;letter-spacing:0}.who{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:22px}
@@ -122,6 +122,8 @@ padding:calc(18px + var(--t)) calc(20px + var(--r)) calc(24px + var(--b)) calc(2
 :is([data-view=write],[data-view=type]) #app{grid-template-columns:minmax(0,1fr) 52vw}#pad,#typer{gap:6px}#panel{padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#tools button,#pages button{min-height:44px;padding:4px 10px}#strip{height:40px;font-size:18px}#strip.word{font-size:26px}
 #logo{max-height:34vh}#def{max-height:80vh}#check textarea{min-height:110px}}
 @media(max-width:600px) and (max-aspect-ratio:1/1){#bar{flex-wrap:nowrap;width:100%}#bar button{flex:1 1 auto;padding:6px 4px;min-width:0!important;white-space:nowrap}#start{width:100%;box-shadow:0 0 0 14px var(--blue)}}
+#tmsg{border-radius:999px;padding:3px 0}#tmsg.yes,#tmsg.no,#tmsg.off{padding:3px 14px;font-weight:600}#tmsg.yes{background:#14713a;color:#fff}#tmsg.no{background:#b3200f;color:#fff}#tmsg.off{background:var(--rose)}
+#board .yes .face{fill:#5fdc8c}#board .no .face{fill:#ff7d6e}#board .off .face{fill:var(--rose)}
 #tline{display:flex;align-items:center;justify-content:space-between;gap:10px}#seelist,#tclock{display:none}
 #games{width:100%;display:grid;gap:8px}#games:empty{display:none}.saved{background:var(--deep);color:#fff;border-radius:18px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;text-align:left}.saved button{background:var(--gold)}.saved p{flex:1 1 190px}
 .board{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.board :is(th,td){padding:7px 8px;text-align:right;font-weight:500;border-top:2px solid #141d5522}.board :is(th,td):first-child{text-align:left;overflow-wrap:anywhere}.board thead th{border:0;font-size:15px}.board td:last-child,.board th:last-child{font-weight:700}
@@ -277,7 +279,7 @@ function begin(g){clearInterval(counting);if(room)closeRound();S.n=g.n;S.time=g.
   let c=3;const el=$('count');el.hidden=false;el.textContent=c;beep(440);const t0=Date.now();
   counting=setInterval(()=>{const k=3-Math.floor((Date.now()-t0)/1000);if(k>0){if(k!==c){c=k;el.textContent=c;beep(440)}return}
     clearInterval(counting);counting=0;el.hidden=true;beep(880,.3);past=[];typed='';
-    Object.assign(S,{board:g.board,ink:[],size:null,pages:[],pg:0,list:'',round:g.id,played:{board:g.board,n:g.n,rules:g.rules,code:g.group&&room?.code||''},done:false,sheets:{},found:[],cost:0,gold:-1,record:false,left:g.time*1000,endAt:g.group&&g.time?t0+3000+g.time*1000:0});$('list2').value='';dropShot();full=false;document.body.classList.remove('full');$('tmsg').textContent='Type a word, or swipe it on the board.';
+    Object.assign(S,{board:g.board,ink:[],size:null,pages:[],pg:0,list:'',round:g.id,played:{board:g.board,n:g.n,rules:g.rules,code:g.group&&room?.code||''},done:false,sheets:{},found:[],cost:0,gold:-1,record:false,left:g.time*1000,endAt:g.group&&g.time?t0+3000+g.time*1000:0});$('list2').value='';dropShot();full=false;document.body.classList.remove('full');tell('Type a word, or swipe it on the board.');
     if(S.mode==='trace'){answers=solve(S.board,S.n);S.phase='play';moveGold()}else{S.phase='board';S.run=!!S.time;awake(S.run)}
     $('def').hidden=true;typed2();all();save();tellReady();if(S.mode==='type')$('tw').focus()},50)}
 function start(){if(S.phase==='pause'){S.phase='play';all();return}if(counting||(room?!room.host:invited)||!words.length)return;
@@ -289,7 +291,7 @@ function clear(){if(path.length&&swipes())$('tw').value='';path=[];typed='';mark
 const swipes=()=>S.phase==='board'&&S.mode==='type'&&!counting&&S.board.length&&!(S.time&&!S.left);
 const word=()=>path.map(i=>S.board[i]).join('');
 function show(){mark();if(swipes()){$('tw').value=word();return}if(path.length)say(word().toUpperCase(),'word');else rest()}
-function submit(){const w=word()||typed,p=[...path];if(!w)return;clear();if(swipes())return addTyped(w);
+function submit(){const w=word()||typed,p=[...path];if(!w)return;clear();if(swipes())return addTyped(w,p);
   const no=t=>{say(t,'bad');beep(150,.16);const h=$('hold');h.classList.remove('shake');void h.offsetWidth;h.classList.add('shake')};
   if(w.length<minLen())return no(`${S.rules.three?'Three':'Four'} letters or more`);
   if(S.found.some(f=>f.w===w))return no(`Already sewn ${w.toUpperCase()}`);
@@ -367,7 +369,9 @@ function classify(w){const k=named(w);
   if(!trace(w).length)return{s:'off',why:'not on this board'};
   return{s:'good',p:pts(w),why:dict.has(w)?'':KIND[k.find(x=>S.rules[x])]}}
 const wordsIn=t=>[...new Set(t.split(/[\n,;]/).flatMap(lineWords))].slice(0,400);
-const chipOf=(w,x,extra='')=>`<li class="${x.s==='not'?'no':x.s==='good'?'':'off'}"><button data-def="${w}" aria-label="Look up ${w}, ${x.why||x.p+' points'}"><u>${w}</u><b>${x.p??''}</b>${x.why?' '+x.why:''}</button>${extra}</li>`;
+// Green counts, red is not a word, pink is a real word that doesn't count here.
+const tone=x=>x.s==='not'?'no':x.s==='good'?'yes':'off';
+const chipOf=(w,x,extra='')=>`<li class="${tone(x)}"><button data-def="${w}" aria-label="Look up ${w}, ${x.why||x.p+' points'}"><u>${w}</u><b>${x.p??''}</b>${x.why?' '+x.why:''}</button>${extra}</li>`;
 const roundOver=()=>S.phase==='over'||S.done||!!(S.time&&!S.left&&S.board.length);
 function judge(){const out=$('result');if(!dictList.length){out.textContent='Loading words…';return}
   useRules();const key=S.board.join()+wordsFor+minLen();if(onFor!==key){onFor=key;onBoard=S.board.length?solve(S.board,S.n):new Map()}
@@ -388,13 +392,15 @@ function everyone(){const el=$('every');if(!(room||S.endAt||Object.keys(S.sheets
 let full=false;function fullList(on){full=on;document.body.classList.toggle('full',on);typed2();if(on)$('tw').blur()}
 $('seelist').addEventListener('click',()=>{const to=!full;fullList(to);if(!to)$('tw').focus({preventScroll:true})});
 $('seelist').addEventListener('pointerdown',e=>e.preventDefault());$('tadd').addEventListener('pointerdown',e=>e.preventDefault());
-function typed2(){const count=wordsIn(S.list).length;$('seelist').textContent=full?'Back to board':count?`See full list (${count})`:'See full list';if(full)$('tmsg').textContent=count===1?'1 word':count+' words';const over=!!(S.time&&!S.left);$('tw').disabled=$('tadd').disabled=over;if(over&&path.length){path=[];$('tw').value='';mark()}if(over&&!full)$('tmsg').textContent=`Time’s up. Press ${S.endAt||room?'Words':'Check'}.`;
+let flashT=0;const tell=(t,c='')=>{$('tmsg').textContent=t;$('tmsg').className=c};
+function flash(p,c){clearTimeout(flashT);const g=[...document.querySelectorAll('#board g')],off=()=>g.forEach(e=>e.classList.remove('yes','no','off'));off();p.forEach(i=>g[i]?.classList.add(c));flashT=setTimeout(off,900)}
+function typed2(){const count=wordsIn(S.list).length;$('seelist').textContent=full?'Back to board':count?`See full list (${count})`:'See full list';if(full)tell(count===1?'1 word':count+' words');const over=!!(S.time&&!S.left);$('tw').disabled=$('tadd').disabled=over;if(over&&path.length){path=[];$('tw').value='';mark()}if(over&&!full)tell(`Time’s up. Press ${S.endAt||room?'Words':'Check'}.`);
   $('typed').innerHTML=dictList.length&&S.board.length?wordsIn(S.list).reverse().map(w=>chipOf(w,classify(w),over?'':`<button data-del="${w}" aria-label="Remove ${w}">×</button>`)).join(''):''}
 $('tform').addEventListener('submit',e=>{e.preventDefault();const w=lineWords($('tw').value)[0];path=[];mark();$('tw').value='';$('tw').focus();addTyped(w)});
 $('tw').addEventListener('input',()=>{if(path.length){path=[];mark()}});
-function addTyped(w){if(!w||!S.board.length||!dictList.length)return;
-  if(wordsIn(S.list).includes(w)){$('tmsg').textContent=`You already have ${w}.`;beep(150,.16);return}
-  S.list=[S.list.trim(),w].filter(Boolean).join('\n');const x=classify(w);$('tmsg').textContent=x.s==='good'?`${w}, ${x.p} points`:`${w}: ${x.why}`;beep(x.s==='good'?660:150,.14);typed2();$('typed').scrollTop=0;save();sendWords()}
+function addTyped(w,p=[]){if(!w||!S.board.length||!dictList.length)return;
+  if(wordsIn(S.list).includes(w)){tell(`You already have ${w}.`,'off');flash(p,'off');beep(150,.16);return}
+  S.list=[S.list.trim(),w].filter(Boolean).join('\n');const x=classify(w);tell(x.s==='good'?`${w}, ${x.p} points`:`${w}: ${x.why}`,tone(x));flash(p,tone(x));beep(x.s==='good'?660:150,.14);typed2();$('typed').scrollTop=0;save();sendWords()}
 $('typed').addEventListener('click',e=>{const w=e.target.dataset.del;if(!w)return;S.list=wordsIn(S.list).filter(x=>x!==w).join('\n');typed2();save();sendWords()});
 // Keep the board in sight above the on-screen keyboard.
 // Safari may shrink the window's reported height or slide the whole page up, so compare with the
