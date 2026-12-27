@@ -1,7 +1,7 @@
 {
 const $ = id => document.getElementById(id), view = $('view'), ctx = view.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const KEY = 'find-my-dog-crowds';
+const KEY = 'find-my-dog-blended';
 let save = { stars: {}, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };

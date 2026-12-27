@@ -2,8 +2,9 @@
 
 A search-and-find game made from real photographs: one real dog, hidden in crowds, markets, parades and dog shows, among real lookalike dogs. Works with touch, mouse and keyboard.
 
-- 290 levels in 124 photos; the dog and the lookalikes move each time a photo returns
-- The crowds get bigger and the dog gets smaller as the levels go on
+- 233 levels in 88 photos; the dog and the lookalikes move each time a photo returns
+- The crowds get bigger, the lookalikes more numerous and the dog smaller and more hidden as the levels go on
+- Every dog stands on real ground, behind whoever is in front, with the light, sharpness and shadows of that spot
 - Tapping a lookalike or a wrong spot adds 5 seconds
 - Stars for speed, three hints per level, progress saved in the browser
 
