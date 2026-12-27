@@ -18,14 +18,24 @@ const PageReader = (() => {
       for (let i = 0; i < g.length; i++) { if (seen[i] || g[i] <= level) continue; const st = [i], pts = []; seen[i] = 1; let sum = 0;
         while (st.length) { const j = st.pop(), X = j % w, Y = j / w | 0; pts.push([X, Y]); sum += g[j]; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = X + dx, b = Y + dy, q = b * w + a; if (a >= 0 && b >= 0 && a < w && b < h && !seen[q] && g[q] > level) { seen[q] = 1; st.push(q); } } }
         if (pts.length < g.length * .03) continue; const H = hull(pts), A = area(H) || 1, solid = pts.length / A, mean = sum / pts.length;
-        const s = solid ** 3 * Math.sqrt(pts.length) * mean; if (solid > .7 && (!pick || s > pick.s)) pick = { s, H, A, mean }; } }
+        const s = solid ** 3 * Math.sqrt(pts.length) * mean; if (solid > .7 && (!pick || s > pick.s)) pick = { s, H, A, mean, on: pts.map(q => q[1] * w + q[0]) }; } }
     if (!pick || pick.A > w * h * .93) return null;
     let on = 0, os = 0; for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) if (!inside(pick.H, q, y)) { on++; os += g[y * w + q]; }
     if (!on || os / on > pick.mean * .72) return null;   // surroundings nearly as bright: just an evenly lit page
-    // Pull the outline in a little so the paper's own edge is not mistaken for writing.
-    const cx = pick.H.reduce((a, q) => a + q[0], 0) / pick.H.length, cy = pick.H.reduce((a, q) => a + q[1], 0) / pick.H.length;
-    return pick.H.map(([a, b]) => [(cx + (a - cx) * .955) / k, (cy + (b - cy) * .955) / k]);
+    // The sheet itself: fill in the writing, then trim the rim so the paper's own edge is not taken for ink.
+    let m = new Uint8Array(w * h).fill(1); const sheet = new Uint8Array(w * h); for (const q of pick.on) sheet[q] = 1;
+    const st = []; for (let q = 0; q < m.length; q++) { const X = q % w, Y = q / w | 0; if ((!X || !Y || X === w - 1 || Y === h - 1) && !sheet[q]) { m[q] = 0; st.push(q); } }
+    while (st.length) { const q = st.pop(), X = q % w; for (const n of [X ? q - 1 : -1, X < w - 1 ? q + 1 : -1, q - w, q + w]) if (n >= 0 && n < m.length && m[n] && !sheet[n]) { m[n] = 0; st.push(n); } }
+    for (let t = 0; t < 3; t++) { const e = m.slice(); for (let q = 0; q < m.length; q++) { const X = q % w; if (m[q] && (X && !m[q - 1] || X < w - 1 && !m[q + 1] || q >= w && !m[q - w] || q + w < m.length && !m[q + w])) e[q] = 0; } m = e; }
+    const P = pick.H.map(([a, b]) => [a / k, b / k]); P.on = (x, y) => m[Math.min(h - 1, y * k | 0) * w + Math.min(w - 1, x * k | 0)]; return P;
   }
+  // How far the sheet is turned from square, from its tightest-fitting box, in radians within 45 degrees.
+  function tilt(H) { let best = Infinity, at = 0; for (let i = 0; i < H.length; i++) { const p = H[i], q = H[(i + 1) % H.length], t = Math.atan2(q[1] - p[1], q[0] - p[0]), c = Math.cos(t), s = Math.sin(t), u = H.map(([a, b]) => a * c + b * s), v = H.map(([a, b]) => b * c - a * s), A = (Math.max(...u) - Math.min(...u)) * (Math.max(...v) - Math.min(...v)); if (A < best) { best = A; at = t; } } const q = Math.PI / 2; return at - Math.round(at / q) * q; }
+  // Redraw the picture turned, with room for its corners.
+  function turned(source, sw, sh, t) { const k = Math.min(1, 2400 / Math.max(sw, sh)), c = document.createElement('canvas'), C = Math.abs(Math.cos(t)), S = Math.abs(Math.sin(t)); c.width = Math.ceil((sw * C + sh * S) * k); c.height = Math.ceil((sw * S + sh * C) * k);
+    const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.translate(c.width / 2, c.height / 2); x.rotate(-t); x.scale(k, k); x.imageSmoothingQuality = 'high'; x.drawImage(source, -sw / 2, -sh / 2, sw, sh); return c; }
+  // The same ink a quarter turn round.
+  function quarter(P) { const { w, h } = P, soft = new Uint8Array(w * h), bin = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const to = (w - 1 - x) * h + y, i = y * w + x; soft[to] = P.soft[i]; bin[to] = P.bin[i]; } return { ...P, w: h, h: w, soft, bin }; }
   function hull(pts) { const P = pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]), turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = L => { const h = []; for (const p of L) { while (h.length > 1 && turn(h.at(-2), h.at(-1), p) <= 0) h.pop(); h.push(p); } h.pop(); return h; }; return [...half(P), ...half([...P].reverse())]; }
   const area = H => Math.abs(H.reduce((a, p, i) => { const q = H[(i + 1) % H.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
   function inside(H, x, y) { let s = 0; for (let i = 0; i < H.length; i++) { const a = H[i], b = H[(i + 1) % H.length], t = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]); if (t) { if (s && Math.sign(t) !== s) return false; s = Math.sign(t); } } return true; }
@@ -48,7 +58,7 @@ const PageReader = (() => {
       soft[i] = Math.max(0, Math.min(255, 255 - (.93 - g[i] / m) * (paper ? 230 : Math.min(230, m * 230 / page)) * 5));   // judge ink relative to the paper, so dim photos work too
        bin[i] = soft[i] < 128 ? 1 : 0;
     }
-    if (paper) { const H = paper.map(([a, b]) => [(a - X0) * k, (b - Y0) * k]); for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) if (bin[y * w + q] | (soft[y * w + q] < 255) && !inside(H, q, y)) { bin[y * w + q] = 0; soft[y * w + q] = 255; } }
+    if (paper) for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) if (soft[y * w + q] < 255 && !paper.on(q / k + X0, y / k + Y0)) { bin[y * w + q] = 0; soft[y * w + q] = 255; }
     return { w, h, soft, bin };
   }
 
@@ -194,7 +204,14 @@ const PageReader = (() => {
   // or { ask: [choices], read } when more than one word fits. Each has a small picture of the writing.
   async function read(source, sw, sh, { words = [], common = () => false, known = () => false, clean = false, progress = () => {}, tune = {} } = {}) {
     const Z = { board: 5.5, clear: 1.6, ask: 5, far: 10, sure: 1.5, rare: .7, ...tune };
-    const P = ink(source, sw, sh, clean ? null : findPaper(source, sw, sh)); P.clean = clean; if (!clean) { dropLines(P, true); dropLines(P, false); } const G = findWords(P).slice(0, 200), out = [], on = new Set(words);
+    let paper = clean ? null : findPaper(source, sw, sh); const lean = paper ? tilt(paper) : 0;
+    if (Math.abs(lean) > .03) { source = turned(source, sw, sh, lean); sw = source.width; sh = source.height; paper = findPaper(source, sw, sh); }
+    const lines = P => { P.clean = clean; if (!clean) { dropLines(P, true); dropLines(P, false); } return P; }, on = new Set(words), out = [];
+    let raw = ink(source, sw, sh, paper), P = lines({ ...raw, soft: raw.soft.slice(), bin: raw.bin.slice() }), G = findWords(P).slice(0, 200);
+    // Photos often arrive sideways. Read a few words each way up and keep the way that reads best.
+    if (!clean && G.length) { const sense = async (P, G) => { const some = [...G].sort((a, b) => (b.c - b.a) - (a.c - a.a)).slice(0, 7); let v = 0; for (const g of some) { await new Promise(r => setTimeout(r)); const l = guess(cut(P, g, 1, 0)), w = spell(l)[0]?.replace(/#/g, '') || ''; if (w.length > 1) v += Math.exp(score(l, w) / w.length) * Math.min(1, (w.length - 1) / 3) + (w.length > 2 && (on.has(w) || known(w)) ? .8 : 0); } return some.length ? v / some.length : 0; };
+      let best = await sense(P, G); if (read.log) read.log.push(best);
+      if (best < 1.35) for (let t = 1; t < 4; t++) { progress(t / 20); raw = quarter(raw); const Q = lines({ ...raw, soft: raw.soft.slice(), bin: raw.bin.slice() }), q = findWords(Q).slice(0, 200), v = await sense(Q, q); if (read.log) read.log.push(v); if (v > best + .12) { best = v; P = Q; G = q; } } }
     const seenAs = [];
     for (let i = 0; i < G.length; i++) { progress(i / G.length); await new Promise(r => setTimeout(r)); seenAs.push([[1, 0], [1.12, 0], [.92, 1]].map(([s, f]) => guess(cut(P, G[i], s, f)))); }
     const label = listNumbers(G, seenAs);
@@ -203,6 +220,8 @@ const PageReader = (() => {
       const free = [...new Set(looks.flatMap(l => spell(l)))].filter(Boolean).map(w => ({ w, v: fit(w) })).sort((a, b) => b.v - a.v); if (!free.length) continue;
       const num = free[0].w[0] === '#' ? '#' : ''; if (num && free[0].w.replace(/#/g, '').length < 2) continue;
       const raws = free.map(f => ({ w: f.w.replace(/#/g, ''), v: f.v })).filter(f => f.w.length > 1); if (!raws.length) continue;
+      // Shadows and table grain never look much like letters: leave them out.
+      const like = raws[0].v / raws[0].w.length; if (!clean && (like < -2.2 || raws[0].w.length < 3 && like < -1)) continue;
       // Real words are a little likelier than nonsense.
       const top = raws.map(f => ({ ...f, s: f.v + (known(f.w) ? 1.2 : 0) })).sort((a, b) => b.s - a.s)[0], len = raws[0].w.length;
       const near = words.filter(w => Math.abs(w.length - len) < 3).map(w => ({ w, v: fit(num + w) - (common(w) ? 0 : Z.rare) })).sort((a, b) => b.v - a.v).slice(0, 4), [a, b] = near;
@@ -215,7 +234,7 @@ const PageReader = (() => {
       if (a && !on.has(top.w) && known(top.w) && behind > Z.sure && behind < Z.far) { give({ ask: [a.w, top.w] }); continue; }
       if (a && (on.has(top.w) || behind < Z.board)) { if (!b || a.v - b.v > Z.clear) give({ word: a.w }); else give({ ask: near.filter(n => a.v - n.v <= Z.clear + .6).slice(0, 3).map(n => n.w) }); }
       else if (a && behind < Z.far) give({ ask: [a.w, ...near.slice(1, 2).filter(n => a.v - n.v <= Z.clear).map(n => n.w)] });
-      else give({ word: top.w }); }
+      else if (top.w.length > 2) give({ word: top.w }); else give({ ask: [] }); }   // too short to be a word: show it and let the player say
     return out;
   }
   return { load, read, ink, findPaper, dropLines, findWords };
