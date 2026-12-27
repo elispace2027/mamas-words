@@ -219,7 +219,7 @@ const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{retur
 let S={phase:'board',mode:'type',run:false,ink:[],size:null,pages:[],pg:0,rules:{three:true,c:false,n:false,p:false},endAt:0,round:0,done:false,sheets:{},games:[],played:null,pid:'',name:'',list:'',n:4,time:180,sound:true,best:{},board:[],gold:0,found:[],left:180000,cost:0};
 // Set while someone has opened an invite link: they can only join, never set up or start.
 let invited='';const linkCode=()=>/^#join-([a-z]{5})$/i.exec(location.hash)?.[1]?.toUpperCase()||'';
-let words=[],dictList=[],dict=new Set(),names=new Map(),wordsFor='',room=null,joining='',counting=0,common=new Set(),answers=new Map(),path=[],hint=[],typed='',msgT=0;
+let words=[],playList=null,dictList=[],dict=new Set(),names=new Map(),wordsFor='',room=null,joining='',counting=0,common=new Set(),answers=new Map(),path=[],hint=[],typed='',msgT=0;
 const snap=()=>({...S,run:false,phase:S.phase==='play'&&!S.endAt?'pause':S.phase});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(snap()))}catch{}};
 
@@ -230,9 +230,15 @@ const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type='tria
 // ---------- dictionary and solver ----------
 const lower=(p,lo,hi)=>{while(lo<hi){const m=lo+hi>>1;words[m]<p?lo=m+1:hi=m}return lo};
 const minLen=()=>S.rules.three?3:4,named=w=>[...(names.get(w)||'')];
-const allowed=w=>w.length>=minLen()&&(dict.has(w)||named(w).some(k=>S.rules[k]));
+// Adding an S to a word doesn't make a new one: no cats, runs, boxes, berries or wolves. Words that simply
+// end in S are fine, and these are the ones that would otherwise look like something with an S added.
+const OWN_S=new Set((`acoustics acrobatics aerobatics aerobics aerodynamics aesthetics athletics avionics bioethics biometrics bionics civics cryonics cybernetics dialectics dietetics dynamics economics electronics ergonomics ethics eugenics forensics genetics genomics geriatrics gymnastics harmonics histrionics hydraulics hysterics isometrics kinematics kinetics linguistics logistics mathematics mechanics metaphysics obstetrics optics orthodontics pediatrics phonetics phonics physics pneumatics poetics politics pragmatics robotics semantics semiotics statics statistics subtropics tectonics thermodynamics `+
+  `abies afterwards alas always amends amidships annals antipodes anyways arrears assizes backwards backwoods bellows besides biceps billiards binoculars boondocks breeches chaos clothes cornus crossroads crossways crus dibs doldrums downstairs downwards dregs eastwards entrails environs eyeglasses fisticuffs forwards frontwards gallows genus giblets goggles hades headquarters hereabouts hers homewards hustings ides indoors innings inwards jeans jodhpurs knickers kudos landwards leewards leftwards maquis maths measles menses mews midships molasses mumps necropolis nepenthes news northwards nuptials offsides onwards oops ours ourselves outdoors outskirts outwards overseas pampas penis pliers plus pus pyrites quadriceps rearwards rickets rightwards sars scissors seawards shenanigans sideways skywards smithereens sometimes southwards species starkers suds summons sunglasses theirs themselves thereabouts tidings tongs towards triceps trousers tweezers unawares upstairs upwards vespers victuals waterworks westwards whereabouts yaws yours yourselves`).split(' ')),SHORT_S=new Set('abs ads ahs ams ars bos dos efs ehs els ems ens exes hes hos ids ifs ins kas mas mes mus noes nus ohs ons ops oxes pas pis res tis ums ups xis'.split(' '));
+function addedS(w){if(!w.endsWith('s')||w.endsWith('ss')||OWN_S.has(w))return'';if(SHORT_S.has(w))return w.replace(/e?s$/,'');const is=b=>b.length>2&&dict.has(b)?b:'';
+  return is(w.slice(0,-1))||(/(s|x|z|ch|sh|o)es$/.test(w)?is(w.slice(0,-2)):'')||(/zzes$/.test(w)?is(w.slice(0,-3)):'')||(/ies$/.test(w)?is(w.slice(0,-3)+'y'):'')||(/ves$/.test(w)?is(w.slice(0,-3)+'f')||is(w.slice(0,-3)+'fe'):'')}
+const allowed=w=>w.length>=minLen()&&(dict.has(w)&&!addedS(w)||named(w).some(k=>S.rules[k]));
 function useRules(){const k=['c','n','p'].filter(k=>S.rules[k]).join('');if(!dictList.length||wordsFor===k+'.')return;wordsFor=k+'.';
-  const extra=[...names].filter(([w,s])=>!dict.has(w)&&[...s].some(x=>k.includes(x))).map(x=>x[0]);words=extra.length?dictList.concat(extra).sort():dictList}
+  const extra=[...names].filter(([w,s])=>(!dict.has(w)||addedS(w))&&[...s].some(x=>k.includes(x))).map(x=>x[0]);playList??=dictList.filter(w=>!addedS(w));words=extra.length?playList.concat(extra).sort():playList}
 const near=(a,b,n)=>a!==b&&Math.abs(a%n-b%n)<2&&Math.abs((a/n|0)-(b/n|0))<2;
 const nbrs=n=>Array.from({length:n*n},(_,a)=>Array.from({length:n*n},(_,b)=>b).filter(b=>near(a,b,n)));
 function solve(board,n){const out=new Map(),N=nbrs(n),used=[],go=(i,pre,lo,hi)=>{
@@ -489,11 +495,13 @@ const lineWords=l=>{const f=t=>t.normalize('NFD').replace(/[\u0300-\u036f'’]/g
   return parts.length>1&&parts.length<4&&names.has(whole)&&!parts.every(p=>dict.has(p))?[whole]:parts};
 // One word against the dictionary, the rules and this board.
 function classify(w){const k=named(w);
+  if(w.length<3)return{s:'rule',why:'too short'};
   if(!dict.has(w)&&!k.length)return{s:'not',why:'not a word'};
-  if(w.length<minLen())return{s:'rule',why:w.length<3?'too short':'3-letter words are off'};
+  if(w.length<minLen())return{s:'rule',why:'3-letter words are off'};
+  if(!allowed(w)&&addedS(w))return{s:'rule',why:`just ${addedS(w)} with an S added`};
   if(!allowed(w))return{s:'rule',why:k[0]==='p'?'first names are off':KIND[k[0]]+' names are off'};
   if(!trace(w).length)return{s:'off',why:'not on this board'};
-  return{s:'good',p:pts(w),why:dict.has(w)?'':KIND[k.find(x=>S.rules[x])]}}
+  return{s:'good',p:pts(w),why:dict.has(w)&&!addedS(w)?'':KIND[k.find(x=>S.rules[x])]}}
 const wordsIn=t=>[...new Set(t.split(/[\n,;]/).flatMap(lineWords))].slice(0,400);
 // Green counts, red is not a word, pink is a real word that doesn't count here.
 const tone=x=>x.s==='not'?'no':x.s==='good'?'yes':'off';

@@ -12,6 +12,7 @@ Mama's Words is a full-screen word-finding game for iPad, phone and computer. Th
 - My profile lists active and finished games with other people, with the score of every board
 - Check words from a photo, the writing pad or typing; non-words are flagged in red, and unclear writing is matched to the board or asked about
 - Works on iPad, iPhone and other phones, and computers
+- Adding an S to a word doesn't count (cats, runs, boxes), but words that end in S on their own do (bus, news, glass)
 - House rules: allow or block 3-letter words, city names, country names and first names
 - Results list every player; tap a name for their words. Words more than one player found are marked and score nothing
 - See everyone's words after the round, and look up any word on Wiktionary

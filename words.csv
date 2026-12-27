@@ -4105,6 +4105,7 @@ airframes,
 airfreight,
 airfreighted,
 airfreights,
+airfryer,1
 airgap,
 airgaps,
 airglow,
@@ -10263,8 +10264,10 @@ arcsec,
 arcsecond,
 arcseconds,
 arcsecs,
+arcsin,
 arcsine,
 arcsines,
+arctan,
 arctangent,
 arctangents,
 arctic,1
@@ -13811,6 +13814,7 @@ awrack,
 awrong,
 awry,1
 awsome,
+aww,1
 axal,
 axe,
 axebird,
@@ -14531,6 +14535,7 @@ backsword,
 backswordman,
 backswordmen,
 backswords,
+backtalk,1
 backtrack,1
 backtracked,1
 backtracking,1
@@ -17480,6 +17485,7 @@ bedrench,
 bedrenched,
 bedrenches,
 bedrenching,
+bedrest,1
 bedrid,
 bedridden,1
 bedright,
@@ -19177,6 +19183,7 @@ bestiary,
 bestick,
 besticking,
 besticks,
+bestie,1
 bestill,
 bestilled,
 bestilling,
@@ -20716,6 +20723,7 @@ birdlimes,
 birdliming,
 birdman,
 birdmen,
+birdnest,1
 birds,1
 birdseed,1
 birdseeds,
@@ -20940,6 +20948,7 @@ bitchiness,
 bitchinesses,
 bitching,
 bitchy,
+bitcoin,1
 bite,1
 biteable,
 biteplate,
@@ -21357,6 +21366,7 @@ blankets,1
 blanketweed,
 blanketweeds,
 blankety,
+blankie,1
 blanking,1
 blankings,
 blankly,1
@@ -22256,6 +22266,7 @@ bluetit,
 bluetits,
 bluetongue,
 bluetongues,
+bluetooth,1
 bluets,
 bluette,
 bluettes,
@@ -24237,6 +24248,7 @@ bowstringed,
 bowstringing,
 bowstrings,
 bowstrung,
+bowtie,1
 bowwow,
 bowwowed,
 bowwowing,
@@ -25755,6 +25767,7 @@ brollies,
 brolly,
 bromal,
 bromals,
+bromance,1
 bromate,
 bromated,
 bromates,
@@ -29239,6 +29252,7 @@ campled,
 camples,
 campling,
 camply,
+campmate,1
 campness,
 campnesses,
 campo,
@@ -43285,6 +43299,7 @@ cookers,
 cookery,
 cookey,
 cookeys,
+cookfire,
 cookhouse,
 cookhouses,
 cookie,1
@@ -65842,6 +65857,7 @@ emmys,
 emo,
 emodin,
 emodins,
+emoji,1
 emollescence,
 emolliate,
 emolliated,
@@ -69347,6 +69363,7 @@ erbias,
 erbium,
 erbiums,
 ere,
+ereader,1
 erect,1
 erectable,
 erected,1
@@ -70321,6 +70338,7 @@ etherizer,
 etherizers,
 etherizes,
 etherizing,
+ethernet,1
 etheromania,
 etheromaniac,
 etheromanias,
@@ -72970,6 +72988,7 @@ eyecups,
 eyed,1
 eyedness,
 eyednesses,
+eyedrop,1
 eyedropper,
 eyedroppers,
 eyedrops,
@@ -73008,6 +73027,7 @@ eyeliners,1
 eyen,
 eyeopener,
 eyeopeners,
+eyepatch,1
 eyepiece,
 eyepieces,
 eyepoint,
@@ -76898,6 +76918,7 @@ fivepins,
 fiver,1
 fivers,
 fives,1
+fivesome,
 fix,1
 fixable,1
 fixate,
@@ -81030,6 +81051,7 @@ frenchifies,
 frenchify,
 frenchifying,
 frenching,
+frenemy,1
 frenetic,1
 frenetical,
 frenetically,
@@ -90851,6 +90873,7 @@ gutty,
 gutzer,
 gutzers,
 guv,
+guvnor,
 guvs,
 guy,1
 guyed,1
@@ -91572,6 +91595,7 @@ hairbrush,1
 hairbrushes,1
 haircap,
 haircaps,
+haircare,1
 haircloth,
 haircloths,
 haircut,1
@@ -92288,6 +92312,7 @@ handsturn,
 handsturns,
 handtowel,
 handtowels,
+handwash,1
 handwheel,
 handwheels,
 handwork,
@@ -92346,6 +92371,7 @@ hangout,1
 hangouts,1
 hangover,1
 hangovers,1
+hangry,1
 hangs,1
 hangtag,
 hangtags,
@@ -92496,6 +92522,7 @@ haqueton,
 haquetons,
 harakeke,
 harakekes,
+harakiri,
 haram,
 harambee,
 harambees,
@@ -93394,6 +93421,7 @@ headboard,
 headboards,
 headborough,
 headboroughs,
+headbutt,1
 headcase,
 headcases,
 headchair,
@@ -109478,6 +109506,7 @@ jumboized,
 jumboizes,
 jumboizing,
 jumbos,1
+jumbotron,1
 jumbuck,
 jumbucks,
 jumby,
@@ -109584,6 +109613,7 @@ jupati,
 jupatis,
 jupe,
 jupes,
+jupiter,1
 jupon,
 jupons,
 jura,
@@ -111579,6 +111609,7 @@ kipp,
 kippa,
 kippage,
 kippages,
+kippah,1
 kippas,
 kipped,
 kippen,
@@ -117274,6 +117305,7 @@ lipectomies,
 lipectomy,
 lipemia,
 lipemias,
+lipgloss,1
 lipid,
 lipide,
 lipides,
@@ -117826,6 +117858,7 @@ lives,1
 livest,1
 livestock,1
 livestocks,
+livestream,1
 livetrap,
 livetrapped,
 livetrapping,
@@ -118602,6 +118635,7 @@ longshoreman,1
 longshoremen,1
 longshoring,
 longshorings,
+longshot,1
 longsighted,
 longsome,
 longsomely,
@@ -135212,6 +135246,7 @@ nepotist,
 nepotistic,
 nepotists,
 neps,
+neptune,1
 neptunium,
 neptuniums,
 neral,
@@ -135320,6 +135355,7 @@ netball,
 netballer,
 netballers,
 netballs,
+netbook,1
 nete,
 netes,
 netful,
@@ -140354,6 +140390,7 @@ oke,
 okeh,
 okehs,
 okes,
+okey,1
 okeydoke,
 okeydokey,
 okimono,
@@ -140792,6 +140829,7 @@ oners,
 onery,
 ones,1
 oneself,1
+onesie,1
 onetime,1
 oneyer,
 oneyers,
@@ -147148,6 +147186,7 @@ palempore,
 palempores,
 paleness,
 palenesses,
+paleo,1
 paleobiology,
 paleobotanic,
 paleobotany,
@@ -154546,6 +154585,7 @@ picking,1
 pickings,
 pickins,
 pickle,1
+pickleball,1
 pickled,1
 pickler,
 picklers,
@@ -154973,6 +155013,7 @@ pilar,
 pilaster,
 pilastered,
 pilasters,
+pilates,1
 pilau,
 pilaus,
 pilaw,
@@ -157418,6 +157459,7 @@ pluteal,
 plutei,
 pluteus,
 pluteuses,
+pluto,1
 plutocracies,1
 plutocracy,1
 plutocrat,
@@ -168724,6 +168766,7 @@ railwaymen,
 railways,1
 railwoman,
 railwomen,
+railyard,1
 raiment,
 raiments,
 rain,1
@@ -178233,6 +178276,7 @@ riders,1
 ridership,
 riderships,
 rides,1
+rideshare,1
 ridge,1
 ridgeback,
 ridgebacks,
@@ -178978,6 +179022,7 @@ roadeo,
 roadeos,
 roadheader,
 roadheaders,
+roadhog,1
 roadholding,
 roadholdings,
 roadhouse,1
@@ -179324,6 +179369,7 @@ rolags,
 rolamite,
 rolamites,
 role,1
+roleplay,1
 roles,1
 rolf,
 rolfed,
@@ -183189,6 +183235,7 @@ saturation,1
 saturations,
 saturator,
 saturators,
+saturn,1
 saturnalia,
 saturnalian,
 saturnalias,
@@ -186062,6 +186109,7 @@ seafront,
 seafronts,
 seagirt,
 seagoing,
+seagrass,1
 seagull,
 seagulls,
 seahawk,
@@ -186967,6 +187015,7 @@ selfheal,
 selfheals,
 selfhood,
 selfhoods,
+selfie,1
 selfing,
 selfings,
 selfish,1
@@ -190911,6 +190960,7 @@ sidebars,
 sideboard,
 sideboards,
 sidebones,
+sideburn,1
 sideburned,
 sideburns,1
 sidecar,
@@ -200063,6 +200113,7 @@ sraddhas,
 sradha,
 sradhas,
 sri,
+sriracha,1
 sris,
 stab,1
 stabbed,1
@@ -202988,6 +203039,7 @@ strawiest,
 strawing,1
 strawless,
 strawlike,
+strawman,1
 strawn,
 straws,1
 strawweight,
@@ -205439,6 +205491,7 @@ suddenty,
 sudder,
 sudders,
 sudds,
+sudoku,1
 sudor,
 sudoral,
 sudoriferous,
@@ -206091,6 +206144,7 @@ sundrenched,
 sundress,
 sundresses,
 sundri,
+sundried,1
 sundries,1
 sundrily,
 sundris,
@@ -208240,6 +208294,7 @@ swordtail,
 swordtails,
 swore,1
 sworn,1
+swosh,
 swot,
 swots,
 swotted,
@@ -210713,6 +210768,7 @@ tassies,
 tastable,
 taste,1
 tasteable,
+tastebud,1
 tasted,1
 tasteful,1
 tastefully,1
@@ -212376,6 +212432,7 @@ tequila,1
 tequilas,1
 tequilla,
 tequillas,
+terabit,1
 terabyte,
 terabytes,
 teraflop,
@@ -216924,6 +216981,7 @@ touchpad,
 touchpads,
 touchpaper,
 touchpapers,
+touchscreen,1
 touchstone,1
 touchstones,1
 touchtone,
@@ -228437,6 +228495,7 @@ upcurve,
 upcurved,
 upcurves,
 upcurving,
+upcycle,1
 updart,
 updarted,
 updarting,
@@ -229090,6 +229149,7 @@ uranometries,
 uranometry,
 uranoplasty,
 uranous,
+uranus,1
 uranyl,
 uranylic,
 uranyls,
@@ -229657,6 +229717,7 @@ vacationless,
 vacations,1
 vacatur,
 vacaturs,
+vacay,1
 vaccina,
 vaccinal,
 vaccinas,
@@ -237025,6 +237086,7 @@ wifely,
 wifes,
 wifey,
 wifeys,
+wifi,1
 wifie,
 wifies,
 wifing,
@@ -238013,6 +238075,7 @@ wolfkins,
 wolflike,
 wolfling,
 wolflings,
+wolfman,1
 wolfram,
 wolframite,
 wolframites,
@@ -239318,6 +239381,7 @@ xiphopaguses,
 xiphosuran,
 xiphosurans,
 xis,
+xmas,1
 xoana,
 xoanon,
 xray,
