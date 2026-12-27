@@ -18,9 +18,10 @@ const topPad = () => mode === 'play' || mode === 'won' ? 90 : 0;
 const minZ = () => Math.max(vw / sc.W, (vh - topPad()) / sc.H);
 const maxZ = () => Math.max(1.6, minZ() * 3);
 function clampCam() {
+  if (!sc) return;
   cam.z = Math.min(maxZ(), Math.max(minZ(), cam.z));
   cam.x = Math.min(sc.W - vw / cam.z, Math.max(0, cam.x));
-  cam.y = Math.min(sc.H - vh / cam.z, Math.max(-topPad() / cam.z, cam.y));
+  cam.y = Math.min(sc.H - vh / cam.z + (mode === 'won' ? vh * .45 / cam.z : 0), Math.max(-topPad() / cam.z, cam.y)); // room for the Found box
 }
 // Pictures: a photograph, plus a small see-through picture of the dog laid over it.
 const pictures = new Map();
@@ -31,7 +32,7 @@ function picture(src) {
   }
   return pictures.get(src);
 }
-const photoOf = n => `photos/${LEVELS[n - 1].scene}.jpg`, dogOf = n => `dogs/${n}.webp`;
+const photoOf = n => `photos/${LEVELS[n - 1].scene}.jpg`, dogOf = n => `dogs/sheet${Math.ceil(n / 20)}.webp`;
 async function load(n, demo) {
   const [photo, dog] = await Promise.all([picture(photoOf(n)), demo ? null : picture(dogOf(n))]);
   return { n, demo, photo, dog, W: photo.naturalWidth, H: photo.naturalHeight, target: LEVELS[n - 1], par: Math.round(20 + 70 * (n - 1) / LEVELS.length) };
@@ -43,7 +44,7 @@ function draw() {
   ctx.fillStyle = '#17151a'; ctx.fillRect(0, 0, view.width, view.height);
   ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k); ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(sc.photo, 0, 0);
-  if (sc.dog) { const [x, y, w, h] = sc.target.at; ctx.drawImage(sc.dog, x, y, w, h); }
+  if (sc.dog) { const [x, y, w, h] = sc.target.at; ctx.drawImage(sc.dog, ...sc.target.cut, w, h, x, y, w, h); }
   ctx.lineCap = 'round';
   for (const m of misses) { const s = 9 / cam.z; for (const [c, w] of [['#fff', 8], ['#e0322d', 4]]) { ctx.strokeStyle = c; ctx.lineWidth = w / cam.z; ctx.beginPath(); ctx.moveTo(m.x - s, m.y - s); ctx.lineTo(m.x + s, m.y + s); ctx.moveTo(m.x + s, m.y - s); ctx.lineTo(m.x - s, m.y + s); ctx.stroke(); } }
   if (ring) {
@@ -59,12 +60,13 @@ function resize() {
   if (sc) { cam.x = cx - vw / cam.z / 2; cam.y = cy - vh / cam.z / 2; clampCam(); draw(); }
 }
 function zoomAt(px, py, f) {
+  if (!sc) return;
   const x = cam.x + px / cam.z, y = cam.y + py / cam.z;
   cam.z = Math.min(maxZ(), Math.max(minZ(), cam.z * f)); cam.x = x - px / cam.z; cam.y = y - py / cam.z; clampCam(); paint();
 }
 function flyTo(x, y, z) {
   z = Math.min(maxZ(), Math.max(minZ(), z));
-  const to = { x: x - vw / z / 2, y: y - vh * .4 / z, z }, from = { ...cam }, t0 = performance.now(), ms = calm ? 1 : 650;
+  const to = { x: x - vw / z / 2, y: y - vh * (mode === 'won' ? .33 : .4) / z, z }, from = { ...cam }, t0 = performance.now(), ms = calm ? 1 : 650;
   anim = now => { const t = Math.min(1, (now - t0) / ms), e = 1 - (1 - t) ** 3; for (const k of ['x', 'y', 'z']) cam[k] = from[k] + (to[k] - from[k]) * e; clampCam(); if (t === 1) anim = null; else requestAnimationFrame(n => anim && anim(n)); draw(); };
   requestAnimationFrame(n => anim && anim(n));
 }
@@ -80,7 +82,7 @@ function show(m) {
   view.inert = m === 'home' || m === 'levels';
 }
 function home() {
-  show('home'); say(''); misses = []; ring = null;
+  show('home'); say(''); anim = null; misses = []; ring = null;
   const n = reached(); $('play').textContent = `Play level ${n}`;
   sc = null; const mine = ++turn;
   load(n, true).then(p => { if (mine !== turn) return; sc = p; cam.z = minZ(); cam.x = (sc.W - vw / cam.z) / 2; cam.y = 0; clampCam(); draw(); }, () => {});
@@ -89,7 +91,7 @@ function start(n) {
   level = n; const mine = ++turn, q = LEVELS[n - 1];
   show('play'); $('lvl').textContent = `Level ${n}`; $('title').textContent = SCENES[q.scene].name; $('clock').textContent = '0:00';
   $('hint').textContent = 'Hint'; $('hint').disabled = false; say('Loading the photo…', 60000);
-  time = wrong = hints = 0; misses = []; ring = null;
+  time = wrong = hints = 0; misses = []; ring = null; anim = null;
   sc = null; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#17151a'; ctx.fillRect(0, 0, view.width, view.height);
   load(n).then(p => { if (mine !== turn) return;
     sc = p; cam.z = minZ(); cam.x = (sc.W - vw / cam.z) / 2; cam.y = -topPad() / cam.z; clampCam(); draw(); last = performance.now(); view.focus({ preventScroll: true });
@@ -126,7 +128,7 @@ function win() {
   $('stars').innerHTML = [1, 2, 3].map(i => STAR(i <= stars ? 'got' : '')).join(''); $('stars').setAttribute('aria-label', `${stars} of 3 stars`);
   $('wonText').textContent = `${clock(time)}${wrong ? `, with ${wrong} wrong ${wrong > 1 ? 'taps' : 'tap'}` : ''}${hints ? `, ${hints} ${hints > 1 ? 'hints' : 'hint'}` : ''}. ${stars === 3 ? 'Full marks!' : hints ? 'Fewer hints earn more stars.' : `Three stars takes ${clock(sc.par)} or less.`}`;
   $('next').textContent = level < LEVELS.length ? 'Next level' : 'All levels';
-  flyTo(ring.x, ring.y, Math.min(vw, vh * .6) / (r * 2.6)); $('next').focus({ preventScroll: true });
+  flyTo(ring.x, ring.y, Math.min(vw, vh * .5) / (r * 2.6)); $('next').focus({ preventScroll: true });
 }
 let audio;
 function bark() {
