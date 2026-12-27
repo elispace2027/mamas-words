@@ -4,7 +4,7 @@ Mama's Words is a full-screen word-finding game for iPad, phone and computer. Th
 
 ## Features
 
-- Letter cubes sit in a box: each new game covers it, shakes the cubes and lets them settle on the new board
+- Letter cubes sit in a box: for each new game, 3D cubes pour in, get covered and shaken, and settle on the new board
 - Swiped words show in a bubble above the board, green if they count and red if not; a short lesson plays the first time
 - Record words on paper, on a numbered five-page writing pad, or by typing or swiping
 - Group games: the host shares a code or link, and everyone's board appears together when the host presses Start

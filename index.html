@@ -99,6 +99,8 @@ html{background:var(--blue)}#edge{position:fixed;left:0;right:0;bottom:0;height:
 #who{list-style:none;margin:0;padding:0}#who li{background:#fff;color:var(--ink);border-radius:999px;padding:6px 14px}#who li.busy{background:var(--rose)}
 #count{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:var(--blue);color:#fff;overflow:hidden;align-content:center;gap:3vh}#cnum{font-size:min(22vw,15vh);font-weight:700;line-height:1}
 #shaker{position:relative;width:min(86vw,64vh);height:min(86vw,64vh)}#shaker svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#shaker canvas{position:absolute;left:-12.5%;top:-12.5%;width:125%;height:125%}
+.bit{position:fixed;z-index:3;width:13px;height:13px;border-radius:4px;pointer-events:none}
+#bubble.pop{animation:bp .3s cubic-bezier(.3,1.7,.6,1)}@keyframes bp{from{transform:translateX(-50%) scale(.6)}}
 .lid{transition:transform .5s cubic-bezier(.4,0,.3,1),opacity .4s!important}.lid.up{transform:translateY(-125%);opacity:0}
 #lesson{position:fixed;inset:0;z-index:5;background:var(--blue);color:#fff;overflow:auto;display:grid;padding:calc(16px + var(--t)) calc(16px + var(--r)) calc(18px + var(--b)) calc(16px + var(--l))}#lesson>div{margin:auto;display:grid;gap:clamp(8px,2vh,20px);justify-items:center;text-align:center;max-width:560px}
 .lb{width:min(82vw,46vh);height:min(82vw,46vh);overflow:visible}.lb .hand{transition:transform .42s ease-in-out,opacity .2s}#lword{font-size:clamp(24px,4.4vh,40px);font-weight:700;line-height:1.15;min-height:1.5em;padding:3px 18px;border-radius:16px;letter-spacing:.03em}#lword:not(:empty){background:var(--gold);color:var(--ink)}#lword.yes{background:#14713a!important;color:#fff!important}
@@ -270,7 +272,7 @@ function mark(){document.querySelectorAll('#board g').forEach((g,i)=>{g.classLis
 let bubT=0;function bubble(w,c='',why=''){const el=$('bubble');clearTimeout(bubT);el.hidden=false;el.className=c;el.textContent=w.toUpperCase();if(why){const m=document.createElement('small');m.textContent=why;el.append(m)}
   const b=$('board').getBoundingClientRect(),h=el.offsetHeight,v=window.visualViewport,end=v?v.offsetTop+v.height:innerHeight;let y=b.top-h-10,x=b.left+b.width/2;
   if(y<4){y=b.bottom+6;if(y+h>end){const m=$('typer').getBoundingClientRect();y=$('tmsg').getBoundingClientRect().top;x=m.left+m.width/2}}   // no room above or below: use the panel beside it
-  const half=el.offsetWidth/2+8;el.style.top=y+'px';el.style.left=Math.max(half,Math.min(innerWidth-half,x))+'px';if(c)bubT=setTimeout(()=>el.hidden=true,1300)}
+  const half=el.offsetWidth/2+8;el.style.top=y+'px';el.style.left=Math.max(half,Math.min(innerWidth-half,x))+'px';if(c){el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');if(c==='yes')burst(x,y+h/2,Math.min(26,4+w.length*3));bubT=setTimeout(()=>el.hidden=true,1300)}}
 // The covered box, shaken during the countdown. Solid cubes with a letter on every side are thrown about in
 // 3D: x runs right, y down and z up towards the player. Other letters show until the last moment, when each
 // cube rolls the real board's letter up from underneath as it drops into its place.
@@ -283,21 +285,23 @@ const upright=FACE.map(([n,u,v])=>{for(const w of[-1,0,1])for(const x of[-1,0,1]
 const qmix=(a,b,t)=>{let d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3];if(d<0){b=b.map(v=>-v);d=-d}if(d>.9995)return qunit(a.map((v,i)=>v+(b[i]-v)*t));const o=Math.acos(d),k=Math.sin(o),p=Math.sin((1-t)*o)/k,r=Math.sin(t*o)/k;return a.map((v,i)=>v*p+b[i]*r)};
 let clackAt=0;function clack(v){const now=performance.now();if(!S.sound||!ac||ac.state!=='running'||now-clackAt<38)return;clackAt=now;try{const n=ac.sampleRate*.03|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=spin()*(1-i/n)**3;
   const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='bandpass';f.Q.value=1.4;f.frequency.value=1100+Math.random()*1500;g.gain.value=Math.min(.5,v);s.connect(f).connect(g).connect(ac.destination);s.start()}catch{}}
-const SHAKE=[380,2170],LAND=640,H3=39;   // when the shaking starts and stops, how long a cube takes to land, half a cube
+const COUNT=4500,SHAKE=[950,3560],TOSS=[1650,2400,3050],LAND=640,H3=39;   // when the shaking starts and stops, how long a cube takes to land, half a cube
 let shook=0;function shaker(n,board){const el=$('shaker'),w=n*100+16,pick=()=>BAG[Math.random()*BAG.length|0],still=matchMedia('(prefers-reduced-motion:reduce)').matches;cancelAnimationFrame(shook);
   el.innerHTML=`<svg viewBox="0 0 ${w} ${w}">${tray(n)}</svg><canvas></canvas><svg viewBox="0 0 ${w} ${w}"><g class="lid up"><rect x="-9" y="-9" width="${w+18}" height="${w+14}" rx="38" fill="#ffd9e8" fill-opacity=".2" stroke="#fff" stroke-opacity=".85" stroke-width="5"/><path d="M26 ${w*.42}V52Q26 24 54 24H${w*.4}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="11" stroke-linecap="round"/></g></svg>`;
   el.style.transform='';const lid=el.querySelector('.lid'),c=el.querySelector('canvas'),x=c.getContext('2d'),px=Math.min(2,devicePixelRatio||1)*el.clientWidth*1.25;c.width=c.height=Math.round(px);const K=px/(w*1.25),O=w*.125,mid=w/2;
-  const q0=()=>upright[0],cubes=Array.from({length:n*n},(_,i)=>({p:[i%n*100+58,(i/n|0)*100+58,H3],v:[0,0,0],q:q0(),o:[0,0,0],t:FACE.map(pick)}));
-  const box=s=>{const m=Math.min(1,(s-SHAKE[0]/1000)*5,(SHAKE[1]/1000-s)*5);return m<=0?[0,0]:[m*13*Math.sin(s*27),m*8*Math.sin(s*19+1)]};
+  const cubes=Array.from({length:n*n},(_,i)=>({p:[mid+spin()*mid*.45,mid+spin()*mid*.45,330+i*900/n/n],v:[spin()*200,spin()*200,-700],q:qunit([spin(),spin(),spin(),spin()]),o:[spin()*9,spin()*9,spin()*6],t:FACE.map(pick)}));
+  const box=s=>{const m=Math.min(1,(s-SHAKE[0]/1000)*5,(SHAKE[1]/1000-s)*5);return m<=0?[0,0]:[m*19*Math.sin(s*25),m*12*Math.sin(s*18+1)]};
+  // now and then the whole box is thrown up and caught
+  const toss=ms=>Math.max(0,...TOSS.map(t=>ms>t&&ms<t+330?Math.sin(Math.PI*(ms-t)/330):0));let tossed=0;
   let at=0,landing=false;
   // One small step of the tumble: gravity, the box's own movement, the walls, floor and cover, then cube against cube.
-  const step=(s,d)=>{const a=box(s-d),b=box(s),e=box(s+d),ax=-(e[0]-2*b[0]+a[0])/d/d*.75,ay=-(e[1]-2*b[1]+a[1])/d/d*.75,top=n>4?215:235;
+  const step=(s,d)=>{const a=box(s-d),b=box(s),e=box(s+d),ax=-(e[0]-2*b[0]+a[0])/d/d*.75,ay=-(e[1]-2*b[1]+a[1])/d/d*.75,top=n>4?225:250,shut=s>1.05;if(tossed<TOSS.length&&s*1000>TOSS[tossed]){tossed++;for(const k of cubes){k.v[2]+=520+Math.random()*420;for(const m of[0,1,2])k.o[m]+=spin()*9}clack(.4)}
     for(const k of cubes){const{p,v,o}=k;v[0]+=ax*d;v[1]+=ay*d;v[2]-=2500*d;for(let i=0;i<3;i++)p[i]+=v[i]*d;
       if(p[2]<H3+7){const hit=-v[2];p[2]=H3+7;v[2]=hit>60?hit*.35:0;v[0]*=.985;v[1]*=.985;const g=.16;o[0]+=(-v[1]/45-o[0])*g;o[1]+=(v[0]/45-o[1])*g;o[2]*=.95;if(hit>330)clack(hit/3000);
-        if(Math.random()<d*9){v[2]=420+Math.random()*430;v[0]+=spin()*170;v[1]+=spin()*170;o[0]+=spin()*7;o[1]+=spin()*7;o[2]+=spin()*4}}
-      if(p[2]>top){p[2]=top;v[2]=-Math.abs(v[2])*.4}
+        if(s*1000>SHAKE[0]&&Math.random()<d*11){v[2]=420+Math.random()*430;v[0]+=spin()*170;v[1]+=spin()*170;o[0]+=spin()*7;o[1]+=spin()*7;o[2]+=spin()*4}}
+      if(shut&&p[2]>top){p[2]+=(top-p[2])*.25;if(v[2]>0){if(v[2]>300)clack(v[2]/3000);v[2]*=-.45}}
       for(const i of[0,1]){const lo=60,hi=w-60;if(p[i]<lo||p[i]>hi){const f=p[i]<lo?1:-1,h=Math.abs(v[i]);p[i]=f>0?lo:hi;v[i]=f*h*.5;o[i?0:1]+=f*v[2]/160;if(h>260)clack(h/2600)}}
-      const l=Math.hypot(...o);if(l>13)for(let i=0;i<3;i++)o[i]*=13/l;
+      const l=Math.hypot(...o);if(l>16)for(let i=0;i<3;i++)o[i]*=16/l;
       k.q=qunit(k.q.map((z,i)=>z+qmul([0,...o],k.q)[i]*d/2))}
     for(let i=0;i<cubes.length;i++)for(let j=0;j<i;j++){const A=cubes[i],B=cubes[j],z=[0,1,2].map(m=>A.p[m]-B.p[m]),l=Math.hypot(...z)||1,gap=94-l;if(gap<=0)continue;const u=z.map(m=>m/l),rel=[0,1,2].map(m=>A.v[m]-B.v[m]),vn=rel[0]*u[0]+rel[1]*u[1]+rel[2]*u[2];
       for(let m=0;m<3;m++){A.p[m]+=u[m]*gap*.3;B.p[m]-=u[m]*gap*.3}
@@ -313,7 +317,9 @@ let shook=0;function shaker(n,board){const el=$('shaker'),w=n*100+16,pick=()=>BA
   const paint=ms=>{const flat=landing?Math.max(0,1-(ms-SHAKE[1])/(LAND+150)):1,P=flat/1500;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);
     const at2=([a,b,z])=>{const h=z-2*H3,m=1+h*P;return[(mid+(a-mid)*m+O)*K,(mid+(b-mid)*m-h*.08+O)*K]};
     // shadows on the floor of the box, softer and wider the higher the cube
-    for(const k of cubes){const h=k.p[2]-H3,[a,b]=at2([k.p[0]+h*.16,k.p[1]+h*.24,0]),R=(H3+4+h*.1)*K;if(h<2)continue;x.fillStyle=`rgba(6,10,50,${Math.max(.1,.42-h/700)})`;x.beginPath();x.ellipse(a,b,R,R,0,0,7);x.fill()}
+    x.save();x.beginPath();x.rect((O+13)*K,(O+13)*K,(w-26)*K,(w-27)*K);x.clip();
+    for(const k of cubes){const h=k.p[2]-H3,[a,b]=at2([k.p[0]+h*.16,k.p[1]+h*.24,0]),R=(H3+4+h*.1)*K;if(h<2)continue;x.fillStyle=`rgba(6,10,50,${Math.max(.04,.42-h/600)})`;x.beginPath();x.ellipse(a,b,R,R,0,0,7);x.fill()}
+    x.restore();
     x.lineJoin='round';const E=10,I=H3-E;
     for(const k of[...cubes].sort((a,b)=>a.p[2]-b.p[2]+(Math.hypot(b.p[0]-mid,b.p[1]-mid)-Math.hypot(a.p[0]-mid,a.p[1]-mid))*.02)){
       const seen=[];FACE.forEach(([m,u,v],f)=>{const N=qrot(k.q,m),U=qrot(k.q,u),V=qrot(k.q,v),C=k.p.map((z,i)=>z+N[i]*H3),[a,b]=at2(C),q=(s,t,g=1)=>at2(C.map((z,i)=>z-N[i]*(1-g)*E+U[i]*s+V[i]*t)),u1=q(H3,0),v1=q(0,H3),X=[(u1[0]-a)/H3,(u1[1]-b)/H3],Y=[(v1[0]-a)/H3,(v1[1]-b)/H3],area=(X[0]*Y[1]-X[1]*Y[0])/K/K;if(area>.02)seen.push({N,a,b,X,Y,area,f,edge:[[-I,-I],[I,-I],[I,I],[-I,I]].map(([s,t])=>q(s,t,0))})});
@@ -322,17 +328,28 @@ let shook=0;function shaker(n,board){const el=$('shaker'),w=n*100+16,pick=()=>BA
       for(const s of seen){const l=-.28*s.N[0]-.42*s.N[1]+.86*s.N[2];x.fillStyle=x.strokeStyle=tint(.12+.75*l);x.lineWidth=2*E*K;x.beginPath();s.edge.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.closePath();x.fill();x.stroke()}
       for(const s of seen){const l=-.28*s.N[0]-.42*s.N[1]+.86*s.N[2],R=H3*.32,h=H3*(.93+.07*Math.max(0,s.N[2])**8);x.setTransform(...s.X,...s.Y,s.a,s.b);x.fillStyle=tint(.3+.85*l);x.beginPath();x.moveTo(-h+R,-h);x.arcTo(h,-h,h,h,R);x.arcTo(h,h,-h,h,R);x.arcTo(-h,h,-h,-h,R);x.arcTo(-h,-h,h,-h,R);x.fill();
         x.globalAlpha=Math.max(0,Math.min(1,(s.area-.1)/.15));x.fillStyle='rgba(20,29,85,.06)';x.beginPath();x.arc(0,0,H3*.84,0,7);x.fill();const t=k.t[s.f];x.fillStyle='#141d55';x.font=`600 ${t.length>1?42:52}px Fredoka,"Arial Rounded MT Bold",ui-rounded,system-ui,sans-serif`;x.textAlign='center';x.fillText(lab(t),0,18);x.globalAlpha=1;x.setTransform(1,0,0,1,0,0)}}};
-  const t0=Date.now(),frame=()=>{const ms=Date.now()-t0;lid.classList.toggle('up',ms<30);
-    if(!still){const end=Math.min(ms,SHAKE[1])/1000;at=Math.max(at,SHAKE[0]/1000,end-.12);while(!landing&&at+1/120<=end){at+=1/120;step(at,1/120)}   // after a stall, skip ahead instead of racing
+  const t0=Date.now(),frame=()=>{const ms=Date.now()-t0;lid.classList.toggle('up',ms<560);
+    if(!still){const end=Math.min(ms,SHAKE[1])/1000;at=Math.max(at,end-.12);while(!landing&&at+1/120<=end){at+=1/120;step(at,1/120)}   // after a stall, skip ahead instead of racing
       if(ms>=SHAKE[1]){if(!landing)land();cubes.forEach(k=>glide(k,ms))}
-      const[bx,by]=box(ms/1000);el.style.transform=bx||by?`translate(${bx*K/1.6}px,${by*K/1.6}px) rotate(${bx*.09}deg)`:'';paint(ms)}
-    if(!$('count').hidden&&ms<6000)shook=requestAnimationFrame(frame)};
+      const[bx,by]=box(ms/1000),up=toss(ms),g=el.clientWidth/w,land0=ms<260?1-(ms/260)**2:0;   // slide in, rock, tilt and toss the box
+      el.style.transform=bx||by||up||land0?`perspective(900px) translate(${bx*g}px,${(by-land0*w*1.3)*g-up*26}px) rotateX(${-by*.75+up*9}deg) rotateY(${bx*.7}deg) rotate(${bx*.13}deg) scale(${1+up*.09})`:'';paint(ms)}
+    if(!$('count').hidden&&ms<COUNT+3000)shook=requestAnimationFrame(frame)};
   el.getBoundingClientRect();frame()}
+// Small celebrations. All of them stay still when the device asks for less motion.
+const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+const pop=el=>{if(!calm())el.animate?.([{transform:'scale(2.1) rotate(-14deg)',opacity:0},{transform:'scale(.86) rotate(4deg)',opacity:1,offset:.55},{transform:'none'}],{duration:420,easing:'ease-out'})};
+// Cubes jump one after another; a wrong word makes them shudder instead.
+function hop(list,wait=i=>list.indexOf(i)*55,bad){if(calm())return;const g=document.querySelectorAll('#board [data-i]'),t=document.querySelectorAll('#board text');
+  const how=bad?[0,-9,9,-7,6,0].map(a=>({transform:`rotate(${a}deg)`})):[{transform:'none'},{transform:'translateY(-26px) scale(1.12) rotate(-7deg)',offset:.35},{transform:'translateY(4px) scale(.96) rotate(2deg)',offset:.75},{transform:'none'}];
+  for(const i of list)for(const e of[g[i],t[i]])e?.animate?.(how,{duration:bad?360:430,delay:bad?0:wait(i),easing:'ease-out'})}
+// Little cubes burst out from a good word, more of them for a longer one.
+function burst(x,y,n){if(calm()||!document.body.animate)return;for(let i=0;i<n;i++){const e=document.createElement('i'),a=Math.PI*2*i/n+spin()*.3,d=70+Math.random()*90;e.className='bit';e.style.cssText=`left:${x}px;top:${y}px;background:${['#ffc928','#ff9cc3','#fff','#5fdc8c'][i%4]}`;document.body.append(e);
+  e.animate([{transform:'translate(-50%,-50%) scale(.4)',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d*.7}px) rotate(${spin()*300}deg)`,opacity:1,offset:.55},{transform:`translate(${Math.cos(a)*d*1.25}px,${Math.sin(a)*d*.7+90}px) rotate(${spin()*600}deg) scale(.5)`,opacity:0}],{duration:850,easing:'cubic-bezier(.1,.6,.5,1)'});setTimeout(()=>e.remove(),860)}}
 // The count is over: the box moves to its place on the page, and the cover lifts away.
 function reveal(from){const b=$('board'),to=b.getBoundingClientRect();if(!to.width||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
   const k=from.width/to.width;b.animate?.([{transform:`translate(${from.left+from.width/2-to.left-to.width/2}px,${from.top+from.height/2-to.top-to.height/2}px) scale(${k})`},{transform:'none'}],{duration:420,easing:'cubic-bezier(.3,0,.2,1)'});
   const w=S.n*100+16,l=document.createElementNS('http://www.w3.org/2000/svg','rect');for(const[a,v]of Object.entries({x:0,y:0,width:w,height:w,rx:32,fill:'#ffd9e8','fill-opacity':.3,stroke:'#fff','stroke-width':5,'pointer-events':'none'}))l.setAttribute(a,v);b.append(l);
-  const gone=()=>l.remove();if(l.animate)l.animate([{transform:'none',opacity:1},{transform:`translateY(${-w*1.1}px)`,opacity:0}],{duration:600,easing:'ease-in',fill:'forwards'}).onfinish=gone;setTimeout(gone,900)}
+  const gone=()=>l.remove();if(l.animate)l.animate([{transform:'none',opacity:1},{transform:`translate(${w*.25}px,${-w*1.15}px) rotate(24deg)`,opacity:0}],{duration:650,easing:'ease-in',fill:'forwards'}).onfinish=gone;setTimeout(gone,900);hop([...S.board.keys()],i=>330+(i%S.n+(i/S.n|0))*48)}
 // A one-time lesson: a hand traces a word on a practice board.
 const LB=[...'ratoswlenuipdema'],LP=[4,5,10,11,7];let lessonT=0,lessonThen=null;
 function lesson(then){const el=$('lesson');lessonThen=then||null;if(!el.hidden)return;el.hidden=false;el.scrollTop=0;$('lgo').textContent='Skip';const sv=el.querySelector('.lb');
@@ -384,10 +401,10 @@ function run(on){S.run=on;awake(on);tick();save()}
 const cleanName=v=>String(v||'').replace(/\s+/g,' ').trim().slice(0,14);
 // Everyone, alone or in a group, starts through here: count down, then show the board.
 function begin(g){clearInterval(counting);if(room)closeRound();S.n=g.n;S.time=g.time;S.rules=g.rules;useRules();S.run=false;path=[];hint=[];$('check').hidden=$('final').hidden=$('profile').hidden=true;
-  endLesson();let c=3;const el=$('count'),num=$('cnum');el.hidden=false;num.textContent=c;shaker(g.n,g.board);beep(440);const t0=Date.now();
-  counting=setInterval(()=>{const k=3-Math.floor((Date.now()-t0)/1000);if(k>0){if(k!==c){c=k;num.textContent=c;beep(440)}return}
+  endLesson();let c=3;const el=$('count'),num=$('cnum');el.hidden=false;num.textContent=c;pop(num);shaker(g.n,g.board);beep(440);const t0=Date.now();
+  counting=setInterval(()=>{const k=3-Math.floor((Date.now()-t0)*3/COUNT);if(k>0){if(k!==c){c=k;num.textContent=c;pop(num);beep(440)}return}
     clearInterval(counting);counting=0;const from=$('shaker').getBoundingClientRect();el.hidden=true;beep(880,.3);past=[];typed='';
-    Object.assign(S,{board:g.board,ink:[],size:null,pages:[],pg:0,list:'',round:g.id,played:{board:g.board,n:g.n,rules:g.rules,code:g.group&&room?.code||''},done:false,sheets:{},found:[],cost:0,gold:-1,record:false,left:g.time*1000,endAt:g.group&&g.time?t0+3000+g.time*1000:0});$('list2').value='';dropShot();full=false;document.body.classList.remove('full');tell('Type a word, or swipe it on the board.');
+    Object.assign(S,{board:g.board,ink:[],size:null,pages:[],pg:0,list:'',round:g.id,played:{board:g.board,n:g.n,rules:g.rules,code:g.group&&room?.code||''},done:false,sheets:{},found:[],cost:0,gold:-1,record:false,left:g.time*1000,endAt:g.group&&g.time?t0+COUNT+g.time*1000:0});$('list2').value='';dropShot();full=false;document.body.classList.remove('full');tell('Type a word, or swipe it on the board.');
     if(S.mode==='trace'){answers=solve(S.board,S.n);S.phase='play';moveGold()}else{S.phase='board';S.run=!!S.time;awake(S.run)}
     $('def').hidden=true;typed2();all();reveal(from);save();tellReady();if(S.mode==='type'&&matchMedia('(pointer:fine)').matches)$('tw').focus()},50)}
 function start(){if(S.phase==='pause'){S.phase='play';all();return}if(counting||(room?!room.host:invited)||!words.length)return;
@@ -521,8 +538,8 @@ function typed2(){const count=wordsIn(S.list).length;$('seelist').textContent=fu
 $('tform').addEventListener('submit',e=>{e.preventDefault();const w=lineWords($('tw').value)[0];path=[];mark();$('tw').value='';$('tw').focus();addTyped(w)});
 $('tw').addEventListener('input',()=>{if(path.length){path=[];mark()}});
 function addTyped(w,p=[]){if(!w||!S.board.length||!dictList.length)return;
-  if(wordsIn(S.list).includes(w)){tell(`You already have ${w}.`,'off');flash(p,'off');if(p.length)bubble(w,'no','already have it');beep(150,.16);return}
-  S.list=[S.list.trim(),w].filter(Boolean).join('\n');const x=classify(w);tell(x.s==='good'?`${w}, ${x.p} points`:`${w}: ${x.why}`,tone(x));flash(p,tone(x));if(p.length)bubble(w,x.s==='good'?'yes':'no',x.s==='good'?'+'+x.p:x.why);beep(x.s==='good'?660:150,.14);typed2();$('typed').scrollTop=0;save();sendWords()}
+  if(wordsIn(S.list).includes(w)){tell(`You already have ${w}.`,'off');flash(p,'off');if(p.length)bubble(w,'no','already have it');hop(p,null,1);beep(150,.16);return}
+  S.list=[S.list.trim(),w].filter(Boolean).join('\n');const x=classify(w);if(!p.length&&x.s==='good')hop(trace(w)),flash(trace(w),'yes');else hop(p,undefined,x.s!=='good');tell(x.s==='good'?`${w}, ${x.p} points`:`${w}: ${x.why}`,tone(x));if(p.length)flash(p,tone(x));if(p.length)bubble(w,x.s==='good'?'yes':'no',x.s==='good'?'+'+x.p:x.why);beep(x.s==='good'?660:150,.14);typed2();$('typed').scrollTop=0;save();sendWords()}
 $('typed').addEventListener('click',e=>{const w=e.target.dataset.del;if(!w)return;S.list=wordsIn(S.list).filter(x=>x!==w).join('\n');typed2();save();sendWords()});
 // Keep the board in sight above the on-screen keyboard.
 // Safari may shrink the window's reported height or slide the whole page up, so compare with the
@@ -734,7 +751,7 @@ for(const t of['fullscreenchange','webkitfullscreenchange'])document.addEventLis
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else if(S.run)awake(true)});addEventListener('pagehide',()=>{pause();save()});
 
 let was=Date.now(),sec=0;
-setInterval(()=>{const now=Date.now(),dt=now-was;was=now;if(!S.time||!(S.phase==='play'||S.phase==='board'&&S.run))return;S.left=Math.max(0,S.endAt?S.endAt-Date.now():S.left-dt);const s=Math.ceil(S.left/1000);if(s!==sec){sec=s;clock();if(s<=5&&s)beep(700,.05);if(s%5===0)save()}if(!S.left){if(S.phase==='board'){run(false);bar();typed2();sendWords();if(!$('check').hidden)judge();[523,392,330,523,392,330].forEach((f,i)=>beep(f,.3,i*.2))}else finish()}},100);
+setInterval(()=>{const now=Date.now(),dt=now-was;was=now;if(!S.time||!(S.phase==='play'||S.phase==='board'&&S.run))return;S.left=Math.max(0,S.endAt?S.endAt-Date.now():S.left-dt);const s=Math.ceil(S.left/1000);if(s!==sec){sec=s;clock();if(s<=5&&s)beep(700,.05);if(s%5===0)save()}if(!S.left){if(S.phase==='board'){run(false);bar();typed2();hop([...S.board.keys()],0,1);sendWords();if(!$('check').hidden)judge();[523,392,330,523,392,330].forEach((f,i)=>beep(f,.3,i*.2))}else finish()}},100);
 
 // ---------- start up ----------
 async function boot(d){Object.assign(S,load(),d);S.best||={};S.run=false;invited=linkCode();S.rules=okRules(S.rules);S.sheets||={};if(!Array.isArray(S.games))S.games=[];if(!MODES.includes(S.mode)){S.mode='type';S.board=[];S.phase='setup'}const own=invited&&gameOf(invited)?.host?invited:'';if(own){invited='';history.replaceState(null,'',location.pathname+location.search);S.phase='setup'}if(!Array.isArray(S.pages))S.pages=[];S.pg=Math.max(0,S.pg|0);if(!/^[a-z0-9]{8,20}$/.test(S.pid))S.pid=Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>(v%36).toString(36)).join('');if(S.endAt&&S.phase==='board'){S.left=Math.max(0,S.endAt-Date.now());S.run=S.left>0}
