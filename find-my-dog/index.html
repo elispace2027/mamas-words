@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Find my dog</title>
+<meta name="claude:search" content="A hidden-picture game with 300 crowded cartoon scenes, in the style of a Where's Waldo search book. The player drags and zooms around each picture to find one dog in a red spotted bandana, earning stars for speed. Scenes range from beaches and farms to castles and the moon, and get bigger, busier and trickier.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="The picture. Drag or use the arrow keys to move, pinch or press plus and minus to zoom, tap the dog when you find it."></canvas>
+
+<section id="home">
+  <canvas class="face" id="homeDog" width="360" height="360" aria-hidden="true"></canvas>
+  <div>
+    <h1>Find my dog</h1>
+    <p>One dog. 300 crowded pictures. Look for the red bandana with white spots: no other dog wears one.</p>
+    <div class="row"><button id="play" class="main">Play level 1</button><button id="toLevels">All levels</button></div>
+  </div>
+</section>
+
+<header id="bar" hidden>
+  <button id="toHome" aria-label="Back to the start"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <canvas class="face" id="barDog" width="132" height="132" aria-hidden="true"></canvas>
+  <div id="what"><b id="lvl"></b><span id="title"></span></div>
+  <output id="clock">0:00</output>
+  <button id="hint">Hint</button>
+</header>
+<div id="tools" hidden>
+  <button id="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path class="on" d="M16 9q3 3 0 6M18.500 6.500q5 5.500 0 11"/><path class="off" d="M16 9.500l5 5m0-5l-5 5"/></svg></button>
+</div>
+<p id="say" role="status"></p>
+
+<section id="won" hidden aria-labelledby="wonTitle">
+  <div id="stars" role="img"></div>
+  <h2 id="wonTitle">You found the dog!</h2>
+  <p id="wonText"></p>
+  <div class="row"><button id="next" class="main">Next level</button><button id="again">Play again</button></div>
+</section>
+
+<section id="levels" hidden aria-labelledby="levelsTitle">
+  <div class="top"><button id="closeLevels" aria-label="Close levels"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="levelsTitle">Levels</h2><span id="total"></span></div>
+  <div id="grid"></div>
+</section>
+
+<script src="dog.js"></script>
+<script src="art.js"></script>
+<script src="scenes.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

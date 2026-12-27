@@ -25,6 +25,7 @@ Mama's Words is a full-screen word-finding game for iPad, phone and computer. Th
 - `reader.js` and `lib/handwriting.bin`: finds handwritten words in a picture and reads them with a small neural network, trained for this game on words drawn in open-licensed handwriting fonts
 - `lib/`: PeerJS and nostr-tools for group games, with their licenses
 - `word-list-licenses/`: notices for the word and name lists
+- `find-my-dog/`: a separate hidden-picture game (see its own README)
 
 ## How it connects
 
