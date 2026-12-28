@@ -1,7 +1,7 @@
 {
 const $ = id => document.getElementById(id), view = $('view'), ctx = view.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const KEY = 'find-my-dog-blended';
+const KEY = 'find-my-dog-painted';
 let save = { stars: {}, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
@@ -20,7 +20,7 @@ const maxZ = () => Math.max(1.6, minZ() * 3);
 function clampCam() {
   if (!sc) return;
   cam.z = Math.min(maxZ(), Math.max(minZ(), cam.z));
-  cam.x = Math.min(sc.W - vw / cam.z, Math.max(0, cam.x));
+  cam.x = Math.min(sc.W - vw / cam.z + (mode === 'play' ? 72 / cam.z : 0), Math.max(0, cam.x)); // room to pull the edge out from under the buttons
   cam.y = Math.min(sc.H - vh / cam.z + (mode === 'won' ? vh * .45 / cam.z : 0), Math.max(-topPad() / cam.z, cam.y)); // room for the Found box
 }
 // Pictures: a photograph, plus small see-through pictures of the dog and the lookalikes laid over it.
