@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Find my dog</title>
-<meta name="claude:search" content="A hidden-picture game made from real photographs, in the style of a seek-and-find book. The player drags and zooms around photos of crowds, markets, parades and dog shows to find one real dog among lookalike dogs, earning stars for speed. The dog gets smaller and better hidden as the levels go on.">
+<meta name="claude:search" content="A cartoon hidden-picture game in the style of a seek-and-find book. The player drags and zooms around crowded drawn pages, such as a market, a funfair, a snow day and a castle, to find one dog among lookalike dogs, earning stars for speed. The pages get fuller and the dog better hidden as the levels go on.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -12,7 +12,7 @@
 <canvas id="view" tabindex="0" aria-label="The picture. Drag or use the arrow keys to move, pinch or press plus and minus to zoom, tap the dog when you find it."></canvas>
 
 <section id="home">
-  <img class="hero" src="dogs/hero.webp" alt="My dog, black, gray and tan with a white muzzle, looking up">
+  <img class="hero" src="art/hero.webp" alt="Cartoon of my dog, black, gray and tan with a white muzzle, looking up">
   <div>
     <h1>Find my dog</h1>
     <p id="count"></p>
@@ -22,7 +22,7 @@
 
 <header id="bar" hidden>
   <button id="toHome" aria-label="Back to the start"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-  <img class="face" src="dogs/face.webp" alt="">
+  <img class="face" src="art/face.webp" alt="">
   <div id="what"><b id="lvl"></b><span id="title"></span></div>
   <output id="clock">0:00</output>
   <button id="hint">Hint</button>
@@ -44,7 +44,7 @@
 <section id="levels" hidden aria-labelledby="levelsTitle">
   <div class="top"><button id="closeLevels" aria-label="Close levels"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="levelsTitle">Levels</h2><span id="total"></span></div>
   <div id="grid"></div>
-  <details id="credits"><summary>Photo credits</summary><p>The scenes and the lookalike dogs come from Flickr photos under the <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0 licence</a>. They were enlarged, and my dog and the lookalikes were added to the scenes.</p><ul id="creditList"></ul></details>
+  <details id="credits"><summary>Picture credits</summary><p>The lookalike dogs were drawn from Flickr photos under the <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0 licence</a>.</p><ul id="creditList"></ul></details>
 </section>
 
 <script src="levels.js"></script>

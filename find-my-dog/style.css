@@ -1,4 +1,4 @@
-/* One dark palette in both themes, so the photographs are the light on the page. */
+/* One dark palette in both themes, so the drawings are the light on the page. */
 :root{color-scheme:dark;--red:#e0322d;--ink:#17151a;--paper:#fff;--tan:#e9c48d}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}

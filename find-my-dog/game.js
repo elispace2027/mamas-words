@@ -1,7 +1,7 @@
 {
 const $ = id => document.getElementById(id), view = $('view'), ctx = view.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const KEY = 'find-my-dog-painted';
+const KEY = 'find-my-dog-cartoon';
 let save = { stars: {}, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
@@ -16,26 +16,40 @@ let turn = 0, mode = 'home', level = 1, time = 0, last = 0, misses = [], wrong =
 /* ---------- picture ---------- */
 const topPad = () => mode === 'play' || mode === 'won' ? 90 : 0;
 const minZ = () => Math.max(vw / sc.W, (vh - topPad()) / sc.H);
-const maxZ = () => Math.max(1.6, minZ() * 3);
+const maxZ = () => Math.max(2.2, minZ() * 3);
 function clampCam() {
   if (!sc) return;
   cam.z = Math.min(maxZ(), Math.max(minZ(), cam.z));
   cam.x = Math.min(sc.W - vw / cam.z + (mode === 'play' ? 72 / cam.z : 0), Math.max(0, cam.x)); // room to pull the edge out from under the buttons
   cam.y = Math.min(sc.H - vh / cam.z + (mode === 'won' ? vh * .45 / cam.z : 0), Math.max(-topPad() / cam.z, cam.y)); // room for the Found box
 }
-// Pictures: a photograph, plus small see-through pictures of the dog and the lookalikes laid over it.
+// A board is a drawn ground with small see-through pictures on it: people, stalls, animals and dogs.
 const pictures = new Map();
 function picture(src) {
   if (!pictures.has(src)) {
     pictures.set(src, new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { pictures.delete(src); no(new Error(src)); }; i.src = src; }));
-    if (pictures.size > 8) pictures.delete(pictures.keys().next().value);
+    if (pictures.size > 10) pictures.delete(pictures.keys().next().value);
   }
   return pictures.get(src);
 }
-const photoOf = n => `photos/${LEVELS[n - 1].scene}.jpg`, dogOf = n => `dogs/sheet${Math.ceil(n / SHEET)}.webp`;
+const worldOf = n => LEVELS[n - 1][0], sheetsOf = n => ['dogs', 'crowd', worldOf(n)], art = name => picture(`art/${name}.webp`);
+const DIGITS = Array.from({ length: 92 }, (_, i) => String.fromCharCode(35 + i)).filter(c => c !== '\\' && c !== '`').join('');
+// Unpacks a level: each picture takes 8 characters, see levels.js.
+function pieces(n) {
+  const t = LEVELS[n - 1][1], num = i => DIGITS.indexOf(t[i]) * DIGITS.length + DIGITS.indexOf(t[i + 1]), out = [];
+  for (let i = 0; i < t.length; i += 8) {
+    const id = num(i), s = id >> 1, [sheet, sx, sy, sw, sh] = SPRITES[s], h = num(i + 6) / 4, w = h * sw / sh, x = num(i + 2) - 400 - w / 2, y = num(i + 4) - h;
+    out.push({ s, sheet: SHEETS[sheet], cut: [sx, sy, sw, sh], flip: id & 1, x, y, w, h });
+  }
+  return out;
+}
+// The part of a piece that lies on the board.
+const boxOf = p => { const x = Math.max(0, p.x), y = Math.max(0, p.y); return [x, y, Math.min(BOARD.W, p.x + p.w) - x, Math.min(BOARD.H, p.y + p.h) - y]; };
 async function load(n, demo) {
-  const [photo, dog] = await Promise.all([picture(photoOf(n)), demo ? null : picture(dogOf(n))]);
-  return { n, demo, photo, dog, W: photo.naturalWidth, H: photo.naturalHeight, target: LEVELS[n - 1], par: Math.round(30 + 90 * (n - 1) / LEVELS.length) };
+  const names = sheetsOf(n), [ground, ...sheets] = await Promise.all([art(`${worldOf(n)}-ground`), ...names.map(art)]);
+  let all = pieces(n); const mine = all.find(p => p.s < BOARD.MINE), others = all.filter(p => p.s >= BOARD.MINE && p.s < BOARD.MINE + BOARD.LOOK);
+  if (demo) all = all.filter(p => p !== mine);
+  return { n, demo, ground, sheets: Object.fromEntries(names.map((k, i) => [k, sheets[i]])), all, W: BOARD.W, H: BOARD.H, target: { box: boxOf(mine), others: others.map(boxOf) }, par: Math.round(40 + 140 * (n - 1) / LEVELS.length) };
 }
 function draw() {
   frame = 0; if (!sc) return;
@@ -43,8 +57,16 @@ function draw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#17151a'; ctx.fillRect(0, 0, view.width, view.height);
   ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k); ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(sc.photo, 0, 0);
-  if (sc.dog) for (const { at: [x, y, w, h], cut } of sc.target.dogs) ctx.drawImage(sc.dog, ...cut, w, h, x, y, w, h);
+  ctx.drawImage(sc.ground, 0, 0, sc.W, sc.H);
+  const R = cam.x + vw / cam.z, B = cam.y + vh / cam.z, seen = sc.all.filter(p => p.x < R && p.x + p.w > cam.x && p.y < B && p.y + p.h * 1.1 > cam.y);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, sc.W, sc.H); ctx.clip();
+  ctx.fillStyle = 'rgba(40,30,38,.26)';
+  for (const p of seen) { ctx.beginPath(); ctx.ellipse(p.x + p.w / 2, p.y + p.h * .988, p.w * .46, Math.min(p.w * .1, 18), 0, 0, 7); ctx.fill(); }
+  for (const p of seen) {
+    if (!p.flip) { ctx.drawImage(sc.sheets[p.sheet], ...p.cut, p.x, p.y, p.w, p.h); continue; }
+    ctx.save(); ctx.translate(p.x + p.w, p.y); ctx.scale(-1, 1); ctx.drawImage(sc.sheets[p.sheet], ...p.cut, 0, 0, p.w, p.h); ctx.restore();
+  }
+  ctx.restore();
   ctx.lineCap = 'round';
   for (const m of misses) { const s = 9 / cam.z; for (const [c, w] of [['#fff', 8], ['#e0322d', 4]]) { ctx.strokeStyle = c; ctx.lineWidth = w / cam.z; ctx.beginPath(); ctx.moveTo(m.x - s, m.y - s); ctx.lineTo(m.x + s, m.y + s); ctx.moveTo(m.x + s, m.y - s); ctx.lineTo(m.x - s, m.y + s); ctx.stroke(); } }
   if (ring) {
@@ -89,15 +111,15 @@ function home() {
 }
 function start(n) {
   level = n; const mine = ++turn, q = LEVELS[n - 1];
-  show('play'); $('lvl').textContent = `Level ${n}`; $('title').textContent = SCENES[q.scene].name; $('clock').textContent = '0:00';
-  $('hint').textContent = 'Hint'; $('hint').disabled = false; say('Loading the photo…', 60000);
+  show('play'); $('lvl').textContent = `Level ${n}`; $('title').textContent = WORLDS[q[0]]; $('clock').textContent = '0:00';
+  $('hint').textContent = 'Hint'; $('hint').disabled = false; say('Loading the picture…', 60000);
   time = wrong = hints = 0; misses = []; ring = null; anim = null;
   sc = null; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#17151a'; ctx.fillRect(0, 0, view.width, view.height);
   load(n).then(p => { if (mine !== turn) return;
     sc = p; cam.z = minZ(); cam.x = (sc.W - vw / cam.z) / 2; cam.y = -topPad() / cam.z; clampCam(); draw(); last = performance.now(); view.focus({ preventScroll: true });
     say(n === 1 ? 'Drag to look around, pinch to zoom, tap the dog' : '', 5000);
-    if (n < LEVELS.length) { picture(photoOf(n + 1)).catch(() => {}); picture(dogOf(n + 1)).catch(() => {}); }
-  }, () => { if (mine === turn) say('This photo did not load. Check the connection, then open the level again.', 60000); });
+    if (n < LEVELS.length) for (const k of [`${worldOf(n + 1)}-ground`, worldOf(n + 1)]) art(k).catch(() => {});
+  }, () => { if (mine === turn) say('This picture did not load. Check the connection, then open the level again.', 60000); });
 }
 setInterval(() => { // the clock stops while the page is hidden
   const now = performance.now();
@@ -178,7 +200,7 @@ $('next').onclick = () => level < LEVELS.length ? start(level + 1) : levels();
 $('grid').onclick = e => { const b = e.target.closest('button'); if (b) start(Number(b.dataset.n)); };
 addEventListener('resize', resize);
 
-$('count').textContent = `${LEVELS.length} levels in ${Object.keys(SCENES).length} crowded real photos, full of lookalikes. Find my dog in every one.`;
-$('creditList').replaceChildren(...[...Object.values(SCENES), ...LOOKALIKES].map(c => { const li = document.createElement('li'), a = document.createElement('a'); a.href = c.page; a.textContent = c.title; li.append(a, ` by ${c.artist || 'unknown'}, ${c.licence}`); return li; }));
+$('count').textContent = `${LEVELS.length} crowded cartoon pages in ${Object.keys(WORLDS).length} worlds, full of lookalikes. Find my dog on every one.`;
+$('creditList').replaceChildren(...LOOKALIKES.map(c => { const li = document.createElement('li'), a = document.createElement('a'); a.href = c.page; a.textContent = c.title; li.append(a, ` by ${c.artist || 'unknown'}, ${c.licence}`); return li; }));
 soundUi(); resize(); home();
 }
