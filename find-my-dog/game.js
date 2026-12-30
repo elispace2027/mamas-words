@@ -15,6 +15,7 @@ let turn = 0, mode = 'home', level = 1, time = 0, last = 0, misses = [], wrong =
 let today = false, done = false, got = [], ticks = [], quiet = 0; // today: playing the daily page. done: the dog is found but the extras can still be hunted
 
 /* ---------- picture ---------- */
+const cardH = () => $('won').offsetHeight + 50; // the win card and the stars on top of it
 const topPad = () => mode === 'play' || mode === 'won' ? 84 : 0;
 const minZ = () => Math.max(vw / sc.W, (vh - topPad()) / sc.H);
 const maxZ = () => Math.max(2.2, minZ() * 3);
@@ -22,7 +23,7 @@ function clampCam() {
   if (!sc) return;
   cam.z = Math.min(maxZ(), Math.max(minZ(), cam.z));
   cam.x = Math.min(sc.W - vw / cam.z + (mode === 'play' ? 72 / cam.z : 0), Math.max(0, cam.x)); // room to pull the edge out from under the buttons
-  cam.y = Math.min(sc.H - vh / cam.z + (mode === 'won' ? vh * .5 / cam.z : mode === 'play' ? 100 / cam.z : 0), Math.max(-topPad() / cam.z, cam.y)); // room for the Found box
+  cam.y = Math.min(sc.H - vh / cam.z + (mode === 'won' ? cardH() / cam.z : mode === 'play' ? 100 / cam.z : 0), Math.max(-topPad() / cam.z, cam.y)); // room for the Found box
 }
 // A board is a drawn ground with small see-through pictures on it: people, stalls, animals and dogs.
 const pictures = new Map();
@@ -96,7 +97,7 @@ function zoomAt(px, py, f) {
 }
 function flyTo(x, y, z) {
   z = Math.min(maxZ(), Math.max(minZ(), z));
-  const to = { x: x - vw / z / 2, y: y - vh * (mode === 'won' ? .28 : .4) / z, z }, from = { ...cam }, t0 = performance.now(), ms = calm ? 1 : 650;
+  const to = { x: x - vw / z / 2, y: y - vh * (mode === 'won' ? (84 + vh - cardH()) / 2 / vh : .4) / z, z }, from = { ...cam }, t0 = performance.now(), ms = calm ? 1 : 650;
   anim = now => { const t = Math.min(1, (now - t0) / ms), e = 1 - (1 - t) ** 3; for (const k of ['x', 'y', 'z']) cam[k] = from[k] + (to[k] - from[k]) * e; clampCam(); if (t === 1) anim = null; else requestAnimationFrame(n => anim && anim(n)); draw(); };
   requestAnimationFrame(n => anim && anim(n));
 }
@@ -214,7 +215,7 @@ function finish() {
   $('earned').textContent = `+${earned}`; $('extraText').textContent = `${got.length} of ${sc.extras.length} extras`; $('more').hidden = !left; $('more').textContent = `Find ${left} more`;
   const news = [closed ? `Chapter finished: ${chapter}! 50 extra bones` : '', badges.length ? `New ${badges.length > 1 ? 'badges' : 'badge'}: ${badges.join(', ')}` : ''].filter(Boolean).join('. '); $('newBadge').hidden = !news; $('newBadge').textContent = news;
   $('next').textContent = today ? 'Back to my levels' : level < LEVELS.length ? 'Next level' : 'All levels';
-  flyTo(ring.x, ring.y, Math.min(vw, vh * .5) / (r * 2.8)); $('next').focus({ preventScroll: true });
+  flyTo(ring.x, ring.y, Math.min(vw, vh - 84 - cardH()) / (r * 2.4)); $('next').focus({ preventScroll: true });
 }
 function hunt() { show('play'); ring = null; hintUi(); extrasUi(); say('Find the extras, then press Done', 3500); flyTo(sc.W / 2, sc.H / 2, minZ()); }
 function party() {
