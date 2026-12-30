@@ -16,14 +16,20 @@ let today = false, done = false, got = [], ticks = [], quiet = 0; // today: play
 
 /* ---------- picture ---------- */
 const cardH = () => $('won').offsetHeight + 50; // the win card and the stars on top of it
-const topPad = () => mode === 'play' || mode === 'won' ? 84 : 0;
-const minZ = () => Math.max(vw / sc.W, (vh - topPad()) / sc.H);
+// The bar and the tray cover the top and bottom of the screen. The picture always fills the space between them, edge to edge.
+let topPad = 0, lowPad = 0;
+function measure() {
+  const play = mode === 'play' || mode === 'won';
+  topPad = play ? $('bar').getBoundingClientRect().bottom + 4 : 0;
+  lowPad = mode === 'won' ? cardH() : play ? vh - Math.min($('extras').getBoundingClientRect().top || vh, $('tools').getBoundingClientRect().top) + 12 : 0;
+}
+const minZ = () => Math.max(vw / sc.W, (vh - topPad - (mode === 'won' ? 0 : lowPad)) / sc.H);
 const maxZ = () => Math.max(2.2, minZ() * 3);
 function clampCam() {
   if (!sc) return;
   cam.z = Math.min(maxZ(), Math.max(minZ(), cam.z));
-  cam.x = Math.min(sc.W - vw / cam.z + (mode === 'play' ? 72 / cam.z : 0), Math.max(0, cam.x)); // room to pull the edge out from under the buttons
-  cam.y = Math.min(sc.H - vh / cam.z + (mode === 'won' ? cardH() / cam.z : mode === 'play' ? 100 / cam.z : 0), Math.max(-topPad() / cam.z, cam.y)); // room for the Found box
+  cam.x = Math.max(0, Math.min(sc.W - vw / cam.z, cam.x));
+  cam.y = Math.max(-topPad / cam.z, Math.min(sc.H - (vh - lowPad) / cam.z, cam.y));
 }
 // A board is a drawn ground with small see-through pictures on it: people, stalls, animals and dogs.
 const pictures = new Map();
@@ -53,19 +59,37 @@ async function load(n, demo) {
   if (demo) all = all.filter(p => p !== mine);
   return { n, demo, ground, sheets: Object.fromEntries(names.map((k, i) => [k, sheets[i]])), all, W: BOARD.W, H: BOARD.H, target: { box: boxOf(mine), others: others.map(boxOf) }, extras: LEVELS[n - 1][2].map(([i, name]) => ({ p: all0[i], name, box: boxOf(all0[i]) })), par: Math.round(60 + 180 * (n - 1) / LEVELS.length) };
 }
-function draw() {
+// Drawing hundreds of pictures for every step of a drag is too slow for a phone. So a page is drawn once on a big sheet and
+// only the sheet moves. After a close zoom has settled, the part on screen is drawn once more in full sharpness.
+const SHEET = 1.7, sheet = document.createElement('canvas'); let onSheet = null, settle = 0;
+function toSheet() {
+  onSheet = null; sheet.width = Math.round(sc.W * SHEET); sheet.height = Math.round(sc.H * SHEET);
+  const c = sheet.getContext('2d'); if (!c) return;
+  board(c, SHEET, 0, 0, sc.W, sc.H); onSheet = sc;
+}
+function draw(sharp = false) {
   frame = 0; if (!sc) return;
-  const k = cam.z * dpr;
+  const k = cam.z * dpr, R = cam.x + vw / cam.z, B = cam.y + vh / cam.z; clearTimeout(settle);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#bfe6f5'; ctx.fillRect(0, 0, view.width, view.height);
-  ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k); ctx.imageSmoothingQuality = 'high';
+  if (onSheet === sc && !sharp) {
+    ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k); ctx.imageSmoothingQuality = 'medium';
+    const x = Math.max(0, cam.x), y = Math.max(0, cam.y), w = Math.min(sc.W, R) - x, h = Math.min(sc.H, B) - y;
+    ctx.drawImage(sheet, x * SHEET, y * SHEET, w * SHEET, h * SHEET, x, y, w, h);
+    if (k > SHEET * 1.1) settle = setTimeout(() => draw(true), 160);
+  } else board(ctx, k, cam.x, cam.y, R, B);
+  marks();
+}
+// Draws the part of the page from left, top to R, B.
+function board(ctx, k, left, top, R, B) {
+  ctx.setTransform(k, 0, 0, k, -left * k, -top * k); ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(sc.ground, 0, 0, sc.W, sc.H);
-  const R = cam.x + vw / cam.z, B = cam.y + vh / cam.z, seen = sc.all.filter(p => p.x < R && p.x + p.w > cam.x && p.y < B && p.y + p.h * 1.1 > cam.y);
+  const seen = sc.all.filter(p => p.x < R && p.x + p.w > left && p.y < B && p.y + p.h * 1.1 > top);
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, sc.W, sc.H); ctx.clip();
   ctx.fillStyle = 'rgba(40,30,38,.26)';
   const paste = p => {
     if (!p.flip) { ctx.drawImage(sc.sheets[p.sheet], ...p.cut, p.x, p.y, p.w, p.h); return; }
-    ctx.setTransform(-k, 0, 0, k, (p.x + p.w - cam.x) * k, (p.y - cam.y) * k); ctx.drawImage(sc.sheets[p.sheet], ...p.cut, 0, 0, p.w, p.h); ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
+    ctx.setTransform(-k, 0, 0, k, (p.x + p.w - left) * k, (p.y - top) * k); ctx.drawImage(sc.sheets[p.sheet], ...p.cut, 0, 0, p.w, p.h); ctx.setTransform(k, 0, 0, k, -left * k, -top * k);
   };
   // Ponds, rugs and other places lie flat, so they come before every shadow.
   const flat = p => p.sheet === 'places' && p.s >= BOARD.FLOOR;
@@ -75,6 +99,9 @@ function draw() {
   ctx.fill();
   for (const p of seen) if (!flat(p)) paste(p);
   ctx.restore();
+}
+// What the player did: wrong taps, extras found and the hint circle.
+function marks() {
   ctx.lineCap = 'round';
   for (const m of misses) { const s = 9 / cam.z; for (const [c, w] of [['#fff', 8], ['#e0322d', 4]]) { ctx.strokeStyle = c; ctx.lineWidth = w / cam.z; ctx.beginPath(); ctx.moveTo(m.x - s, m.y - s); ctx.lineTo(m.x + s, m.y + s); ctx.moveTo(m.x + s, m.y - s); ctx.lineTo(m.x - s, m.y + s); ctx.stroke(); } }
   for (const e of ticks) { const [x, y, w, h] = e.box; ctx.strokeStyle = '#211c26'; ctx.lineWidth = 9 / cam.z; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w * .62, h * .62, 0, 0, 7); ctx.stroke(); ctx.strokeStyle = '#8be36b'; ctx.lineWidth = 5 / cam.z; ctx.stroke(); }
@@ -83,11 +110,11 @@ function draw() {
     ctx.strokeStyle = '#ffcf3f'; ctx.lineWidth = 6 / cam.z; ctx.beginPath(); ctx.arc(ring.x, ring.y, ring.r, 0, 7); ctx.stroke();
   }
 }
-const paint = () => { frame = frame || requestAnimationFrame(draw); };
+const paint = () => { frame = frame || requestAnimationFrame(() => draw()); };
 function resize() {
   const cx = cam.x + vw / cam.z / 2, cy = cam.y + vh / cam.z / 2;
-  vw = innerWidth; vh = innerHeight; dpr = Math.min(3, devicePixelRatio || 1);
-  view.width = Math.round(vw * dpr); view.height = Math.round(vh * dpr);
+  vw = view.clientWidth; vh = view.clientHeight; dpr = Math.min(3, devicePixelRatio || 1);
+  view.width = Math.round(vw * dpr); view.height = Math.round(vh * dpr); measure();
   if (sc) { cam.x = cx - vw / cam.z / 2; cam.y = cy - vh / cam.z / 2; clampCam(); draw(); }
 }
 function zoomAt(px, py, f) {
@@ -95,9 +122,24 @@ function zoomAt(px, py, f) {
   const x = cam.x + px / cam.z, y = cam.y + py / cam.z;
   cam.z = Math.min(maxZ(), Math.max(minZ(), cam.z * f)); cam.x = x - px / cam.z; cam.y = y - py / cam.z; clampCam(); paint();
 }
+// Zooms in a short smooth step instead of a jump.
+function glideZoom(px, py, f) {
+  if (!sc) return; if (calm) return zoomAt(px, py, f);
+  let t0 = performance.now(), at = 0; anim = now => { const t = Math.min(1, Math.max(0, (now - t0) / 240)), e = 1 - (1 - t) ** 3; zoomAt(px, py, f ** (e - at)); at = e; if (t === 1) anim = null; else requestAnimationFrame(n => anim && anim(n)); };
+  requestAnimationFrame(n => anim && anim(n));
+}
+// The picture keeps sliding after a flick and slows down.
+let sliding = false;
+function slide(vx, vy) {
+  let t0 = performance.now(); sliding = true;
+  const step = now => { if (anim !== step) return; const dt = Math.min(40, Math.max(0, now - t0)), q = Math.exp(-dt / 320); t0 = now;
+    const x = cam.x - vx * dt / cam.z, y = cam.y - vy * dt / cam.z; cam.x = x; cam.y = y; clampCam(); if (cam.x !== x) vx = 0; if (cam.y !== y) vy = 0; vx *= q; vy *= q; draw();
+    if (Math.hypot(vx, vy) < .02) { anim = null; sliding = false; } else requestAnimationFrame(step); };
+  anim = step; requestAnimationFrame(step);
+}
 function flyTo(x, y, z) {
   z = Math.min(maxZ(), Math.max(minZ(), z));
-  const to = { x: x - vw / z / 2, y: y - vh * (mode === 'won' ? (84 + vh - cardH()) / 2 / vh : .4) / z, z }, from = { ...cam }, t0 = performance.now(), ms = calm ? 1 : 650;
+  const to = { x: x - vw / z / 2, y: y - vh * (mode === 'won' ? (topPad + vh - lowPad) / 2 / vh : .4) / z, z }, from = { ...cam }, t0 = performance.now(), ms = calm ? 1 : 650;
   anim = now => { const t = Math.min(1, (now - t0) / ms), e = 1 - (1 - t) ** 3; for (const k of ['x', 'y', 'z']) cam[k] = from[k] + (to[k] - from[k]) * e; clampCam(); if (t === 1) anim = null; else requestAnimationFrame(n => anim && anim(n)); draw(); };
   requestAnimationFrame(n => anim && anim(n));
 }
@@ -127,7 +169,7 @@ function show(m) {
   mode = m;
   $('home').hidden = m !== 'home'; $('levels').hidden = m !== 'levels'; $('badges').hidden = m !== 'badges'; $('won').hidden = m !== 'won'; $('meet').hidden = true;
   $('bar').hidden = m !== 'play' && m !== 'won'; $('tools').hidden = $('extras').hidden = m !== 'play'; $('hint').hidden = m === 'won'; $('clock').hidden = !save.timer;
-  view.inert = m !== 'play' && m !== 'won'; bonesUi();
+  view.inert = m !== 'play' && m !== 'won'; bonesUi(); measure();
 }
 function home() {
   show('home'); say(''); anim = null; misses = []; ticks = []; ring = null;
@@ -148,7 +190,7 @@ function start(n, isDaily = false) {
   time = wrong = hints = quiet = 0; misses = []; ticks = []; got = []; ring = null; anim = null; hintUi(); say('Loading the picture…', 60000); $('extras').replaceChildren();
   sc = null; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#bfe6f5'; ctx.fillRect(0, 0, view.width, view.height);
   load(n).then(p => { if (mine !== turn) return;
-    sc = p; cam.z = minZ(); cam.x = (sc.W - vw / cam.z) / 2; cam.y = -topPad() / cam.z; clampCam(); draw(); last = performance.now(); view.focus({ preventScroll: true }); extrasUi();
+    sc = p; extrasUi(); measure(); toSheet(); cam.z = minZ(); cam.x = (sc.W - vw / cam.z) / 2; cam.y = -topPad / cam.z; clampCam(); draw(); last = performance.now(); view.focus({ preventScroll: true });
     if (!save.met) meet(); else say(n < 4 && !isDaily ? 'Tap my dog when you see him' : '', 4000);
     if (n < LEVELS.length) for (const k of [`${worldOf(n + 1)}-ground`, worldOf(n + 1)]) art(k).catch(() => {});
   }, () => { if (mine === turn) say('This picture did not load. Check the connection, then open the level again.', 60000); });
@@ -166,8 +208,13 @@ setInterval(() => { // the clock stops while the page is hidden
   last = now;
 }, 250);
 const NAMES = ['Waffles', 'Biscuit', 'Pickles', 'Sir Barks', 'Noodle', 'Mochi', 'Gravy', 'Peanut', 'Tofu', 'Captain', 'Muffin', 'Bagel'];
+let miss = null;
 function tap(px, py) {
   if (mode !== 'play' || !sc || sc.demo || sc.n !== level || !$('meet').hidden) return;
+  // A double tap zooms in. The first of the two taps was not a guess, so it is taken back.
+  const now = performance.now(), twice = miss && now - miss.t < 340 && Math.hypot(px - miss.px, py - miss.py) < 32;
+  if (twice) { misses = misses.filter(m => m !== miss.m); wrong--; time = Math.max(0, time - 5); miss = null; say(''); return glideZoom(px, py, 2); }
+  miss = null;
   const x = cam.x + px / cam.z, y = cam.y + py / cam.z;
   if (y < 0 || y > sc.H) return;
   // How far the tap is from a dog's box: 0 inside it. The nearest dog wins, so a tap on a lookalike beside mine does not count.
@@ -177,7 +224,7 @@ function tap(px, py) {
   const i = sc.extras.findIndex((e, i) => !got.includes(i) && off(e.box) <= slack / 2);
   if (i >= 0) return pick(i);
   if (done) return;
-  wrong++; time += 5; misses.push({ x, y }); if (misses.length > 12) misses.shift(); sound([[180, 0, .12], [130, .1, .16]], 'triangle');
+  wrong++; time += 5; misses.push({ x, y }); miss = { t: now, px, py, m: misses[misses.length - 1] }; if (misses.length > 12) misses.shift(); sound([[180, 0, .12], [130, .1, .16]], 'triangle');
   say(other <= slack ? `That's ${NAMES[Math.floor(x + y) % NAMES.length]}, not my dog!${save.timer ? ' 5 seconds added' : ''}` : `Not here.${save.timer ? ' 5 seconds added' : ''}`); paint();
 }
 function pick(i) {
@@ -215,9 +262,9 @@ function finish() {
   $('earned').textContent = `+${earned}`; $('extraText').textContent = `${got.length} of ${sc.extras.length} extras`; $('more').hidden = !left; $('more').textContent = `Find ${left} more`;
   const news = [closed ? `Chapter finished: ${chapter}! 50 extra bones` : '', badges.length ? `New ${badges.length > 1 ? 'badges' : 'badge'}: ${badges.join(', ')}` : ''].filter(Boolean).join('. '); $('newBadge').hidden = !news; $('newBadge').textContent = news;
   $('next').textContent = today ? 'Back to my levels' : level < LEVELS.length ? 'Next level' : 'All levels';
-  flyTo(ring.x, ring.y, Math.min(vw, vh - 84 - cardH()) / (r * 2.4)); $('next').focus({ preventScroll: true });
+  measure(); flyTo(ring.x, ring.y, Math.min(vw, vh - topPad - lowPad) / (r * 2.4)); $('next').focus({ preventScroll: true });
 }
-function hunt() { show('play'); ring = null; hintUi(); extrasUi(); say('Find the extras, then press Done', 3500); flyTo(sc.W / 2, sc.H / 2, minZ()); }
+function hunt() { show('play'); ring = null; hintUi(); extrasUi(); measure(); say('Find the extras, then press Done', 3500); flyTo(sc.W / 2, sc.H / 2, minZ()); }
 function party() {
   if (calm) return;
   for (let i = 0; i < 44; i++) { const b = document.createElement('i'); b.className = 'bit'; b.style.cssText = `left:${50 + (Math.random() - .5) * 30}%;top:34%;background:${['#e0322d', '#ffd23f', '#3f9b2f', '#2f86d6', '#fff'][i % 5]}`; document.body.append(b);
@@ -249,17 +296,17 @@ function badges() {
 }
 
 /* ---------- controls ---------- */
-const down = new Map(); let moved = 0, pinch = 0;
-view.addEventListener('pointerdown', e => { if (mode !== 'play' || !$('meet').hidden) return; view.setPointerCapture(e.pointerId); if (!down.size) moved = 0; anim = null; down.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (down.size > 1) { moved = 99; pinch = 0; } });
+const down = new Map(); let moved = 0, pinch = 0, flick = { x: 0, y: 0, t: 0 };
+view.addEventListener('pointerdown', e => { if (mode !== 'play' || !$('meet').hidden) return; view.setPointerCapture(e.pointerId); if (!down.size) moved = sliding ? 99 : 0; anim = null; sliding = false; flick = { x: 0, y: 0, t: e.timeStamp }; down.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (down.size > 1) { moved = 99; pinch = 0; } });
 view.addEventListener('pointermove', e => {
   const p = down.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y;
-  if (down.size === 1) { moved += Math.hypot(dx, dy); if (moved > 8) { cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); paint(); } p.x = e.clientX; p.y = e.clientY; return; }
+  if (down.size === 1) { moved += Math.hypot(dx, dy); if (moved > 8) { cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); paint(); const dt = Math.max(1, e.timeStamp - flick.t), q = Math.min(1, dt / 50); flick = { x: flick.x + (dx / dt - flick.x) * q, y: flick.y + (dy / dt - flick.y) * q, t: e.timeStamp }; } p.x = e.clientX; p.y = e.clientY; return; }
   const [a, b] = [...down.values()], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; p.x = e.clientX; p.y = e.clientY;
   const nx = (a.x + b.x) / 2, ny = (a.y + b.y) / 2, dist = Math.hypot(a.x - b.x, a.y - b.y);
   cam.x -= (nx - mx) / cam.z; cam.y -= (ny - my) / cam.z; if (pinch) zoomAt(nx, ny, dist / pinch); pinch = dist; clampCam(); paint();
 });
-const up = e => { if (!down.delete(e.pointerId)) return; pinch = 0; if (e.type === 'pointerup' && !down.size && moved <= 8) tap(e.clientX, e.clientY); paint(); };
+const up = e => { if (!down.delete(e.pointerId)) return; pinch = 0; if (e.type === 'pointerup' && !down.size && moved <= 8) tap(e.clientX, e.clientY); else if (e.type === 'pointerup' && !down.size && !calm && e.timeStamp - flick.t < 70 && Math.hypot(flick.x, flick.y) > .15) return slide(flick.x, flick.y); flick = { x: 0, y: 0, t: e.timeStamp }; };
 view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
 view.addEventListener('wheel', e => { if (mode !== 'play') return; e.preventDefault(); anim = null; zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016))); }, { passive: false });
 view.addEventListener('keydown', e => {
@@ -267,8 +314,8 @@ view.addEventListener('keydown', e => {
   if (m) { cam.x += m[0]; cam.y += m[1]; clampCam(); paint(); e.preventDefault(); }
   if (e.key === '+' || e.key === '=') zoomAt(vw / 2, vh / 2, 1.3); if (e.key === '-') zoomAt(vw / 2, vh / 2, 1 / 1.3);
 });
-$('in').onclick = () => { if (mode === 'play') zoomAt(vw / 2, vh / 2, 1.5); };
-$('out').onclick = () => { if (mode === 'play') zoomAt(vw / 2, vh / 2, 1 / 1.5); };
+$('in').onclick = () => { if (mode === 'play') glideZoom(vw / 2, vh / 2, 1.6); };
+$('out').onclick = () => { if (mode === 'play') glideZoom(vw / 2, vh / 2, 1 / 1.6); };
 const togglesUi = () => { $('sound').setAttribute('aria-pressed', !!save.sound); $('sound2').setAttribute('aria-pressed', !!save.sound); $('timer').setAttribute('aria-pressed', !!save.timer); };
 $('sound').onclick = $('sound2').onclick = () => { save.sound = !save.sound; keep(); togglesUi(); bark(); };
 $('timer').onclick = () => { save.timer = !save.timer; keep(); togglesUi(); };
@@ -278,7 +325,10 @@ $('meetOk').onclick = () => { save.met = true; keep(); $('meet').hidden = true; 
 $('hint').onclick = hint; $('again').onclick = () => start(level, today); $('more').onclick = hunt;
 $('next').onclick = () => today ? home() : level < LEVELS.length ? start(level + 1) : levels();
 $('grid').onclick = e => { const b = e.target.closest('button'); if (b) start(Number(b.dataset.n)); };
-addEventListener('resize', resize);
+// Safari zooms the whole web page on a pinch, which pushes the bar and buttons off the screen. Here only the picture zooms.
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+new ResizeObserver(resize).observe(view); addEventListener('resize', resize);
 
 $('count').textContent = `${LEVELS.length} packed pages, ${Object.keys(WORLDS).length} worlds, one very good hider.`;
 $('creditList').replaceChildren(...LOOKALIKES.map(c => { const li = document.createElement('li'), a = document.createElement('a'); a.href = c.page; a.textContent = c.title; li.append(a, ` by ${c.artist || 'unknown'}, ${c.licence}`); return li; }));
