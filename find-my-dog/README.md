@@ -13,6 +13,6 @@ A cartoon search-and-find game in the style of a seek-and-find book: one dog, hi
 
 - `index.html`, `style.css`, `game.js`: the game. A page is put together in the browser from small see-through pictures on a drawn ground
 - `levels.js`: where every picture goes on every page, made by a script, and the credits
-- `art/`: the pictures. They are not in this repository, so the game does not run from a fresh copy
+- `art/`: the pictures. Open `index.html` through a local web server, for example `python3 -m http.server`, to play
 
-The pictures were drawn with an image model. The lookalike dogs were drawn from Flickr photos under the [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) licence, found through the Open Images dataset. Each photographer is credited in the game, under All levels.
+The pictures were drawn with an image model. The lookalike dogs were drawn from Flickr photos under the [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) licence, found through the Open Images dataset. Each photographer is credited in the game, under Levels.
