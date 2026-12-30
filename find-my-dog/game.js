@@ -32,7 +32,7 @@ function picture(src) {
   }
   return pictures.get(src);
 }
-const worldOf = n => LEVELS[n - 1][0], sheetsOf = n => ['dogs', 'crowd', worldOf(n)], art = name => picture(`art/${name}.webp`);
+const worldOf = n => LEVELS[n - 1][0], sheetsOf = n => ['dogs', 'crowd', 'places', 'acts', 'clutter', worldOf(n)], art = name => picture(`art/${name}.webp`);
 const DIGITS = Array.from({ length: 92 }, (_, i) => String.fromCharCode(35 + i)).filter(c => c !== '\\' && c !== '`').join('');
 // Unpacks a level: each picture takes 8 characters, see levels.js.
 function pieces(n) {
@@ -61,11 +61,17 @@ function draw() {
   const R = cam.x + vw / cam.z, B = cam.y + vh / cam.z, seen = sc.all.filter(p => p.x < R && p.x + p.w > cam.x && p.y < B && p.y + p.h * 1.1 > cam.y);
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, sc.W, sc.H); ctx.clip();
   ctx.fillStyle = 'rgba(40,30,38,.26)';
-  for (const p of seen) { ctx.beginPath(); ctx.ellipse(p.x + p.w / 2, p.y + p.h * .988, p.w * .46, Math.min(p.w * .1, 18), 0, 0, 7); ctx.fill(); }
-  for (const p of seen) {
-    if (!p.flip) { ctx.drawImage(sc.sheets[p.sheet], ...p.cut, p.x, p.y, p.w, p.h); continue; }
-    ctx.save(); ctx.translate(p.x + p.w, p.y); ctx.scale(-1, 1); ctx.drawImage(sc.sheets[p.sheet], ...p.cut, 0, 0, p.w, p.h); ctx.restore();
-  }
+  const paste = p => {
+    if (!p.flip) { ctx.drawImage(sc.sheets[p.sheet], ...p.cut, p.x, p.y, p.w, p.h); return; }
+    ctx.setTransform(-k, 0, 0, k, (p.x + p.w - cam.x) * k, (p.y - cam.y) * k); ctx.drawImage(sc.sheets[p.sheet], ...p.cut, 0, 0, p.w, p.h); ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
+  };
+  // Ponds, rugs and other places lie flat, so they come before every shadow.
+  const flat = p => p.sheet === 'places' && p.s >= BOARD.FLOOR;
+  for (const p of seen) if (flat(p)) paste(p);
+  ctx.beginPath();
+  for (const p of seen) if (p.sheet !== 'places') { ctx.moveTo(p.x + p.w * .96, p.y + p.h * .988); ctx.ellipse(p.x + p.w / 2, p.y + p.h * .988, p.w * .46, Math.min(p.w * .1, 18), 0, 0, 7); }
+  ctx.fill();
+  for (const p of seen) if (!flat(p)) paste(p);
   ctx.restore();
   ctx.lineCap = 'round';
   for (const m of misses) { const s = 9 / cam.z; for (const [c, w] of [['#fff', 8], ['#e0322d', 4]]) { ctx.strokeStyle = c; ctx.lineWidth = w / cam.z; ctx.beginPath(); ctx.moveTo(m.x - s, m.y - s); ctx.lineTo(m.x + s, m.y + s); ctx.moveTo(m.x + s, m.y - s); ctx.lineTo(m.x - s, m.y + s); ctx.stroke(); } }
