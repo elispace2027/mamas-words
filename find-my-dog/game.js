@@ -1,8 +1,8 @@
 {
 const $ = id => document.getElementById(id), view = $('view'), ctx = view.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const KEY = 'find-my-dog-cartoon';
-let save = { stars: {}, sound: true };
+const KEY = 'find-my-dog-quest';
+let save = { stars: {}, extras: {}, badges: {}, sound: true, timer: true, met: false, bones: 30, clean: 0, daily: { day: '', streak: 0 } };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 const starsOf = n => Math.min(3, Number(save.stars[n]) || 0);
@@ -12,16 +12,17 @@ const reached = () => { let n = 1; while (n < LEVELS.length && starsOf(n)) n++; 
 let sc = null, dpr = 1, vw = 1, vh = 1;
 let cam = { x: 0, y: 0, z: 1 }, frame = 0, anim = null;
 let turn = 0, mode = 'home', level = 1, time = 0, last = 0, misses = [], wrong = 0, hints = 0, ring = null;
+let today = false, done = false, got = [], ticks = [], quiet = 0; // today: playing the daily page. done: the dog is found but the extras can still be hunted
 
 /* ---------- picture ---------- */
-const topPad = () => mode === 'play' || mode === 'won' ? 90 : 0;
+const topPad = () => mode === 'play' || mode === 'won' ? 84 : 0;
 const minZ = () => Math.max(vw / sc.W, (vh - topPad()) / sc.H);
 const maxZ = () => Math.max(2.2, minZ() * 3);
 function clampCam() {
   if (!sc) return;
   cam.z = Math.min(maxZ(), Math.max(minZ(), cam.z));
   cam.x = Math.min(sc.W - vw / cam.z + (mode === 'play' ? 72 / cam.z : 0), Math.max(0, cam.x)); // room to pull the edge out from under the buttons
-  cam.y = Math.min(sc.H - vh / cam.z + (mode === 'won' ? vh * .45 / cam.z : 0), Math.max(-topPad() / cam.z, cam.y)); // room for the Found box
+  cam.y = Math.min(sc.H - vh / cam.z + (mode === 'won' ? vh * .5 / cam.z : mode === 'play' ? 100 / cam.z : 0), Math.max(-topPad() / cam.z, cam.y)); // room for the Found box
 }
 // A board is a drawn ground with small see-through pictures on it: people, stalls, animals and dogs.
 const pictures = new Map();
@@ -47,15 +48,15 @@ function pieces(n) {
 const boxOf = p => { const x = Math.max(0, p.x), y = Math.max(0, p.y); return [x, y, Math.min(BOARD.W, p.x + p.w) - x, Math.min(BOARD.H, p.y + p.h) - y]; };
 async function load(n, demo) {
   const names = sheetsOf(n), [ground, ...sheets] = await Promise.all([art(`${worldOf(n)}-ground`), ...names.map(art)]);
-  let all = pieces(n); const mine = all.find(p => p.s < BOARD.MINE), others = all.filter(p => p.s >= BOARD.MINE && p.s < BOARD.MINE + BOARD.LOOK);
+  const all0 = pieces(n); let all = all0; const mine = all.find(p => p.s < BOARD.MINE), others = all.filter(p => p.s >= BOARD.MINE && p.s < BOARD.MINE + BOARD.LOOK);
   if (demo) all = all.filter(p => p !== mine);
-  return { n, demo, ground, sheets: Object.fromEntries(names.map((k, i) => [k, sheets[i]])), all, W: BOARD.W, H: BOARD.H, target: { box: boxOf(mine), others: others.map(boxOf) }, par: Math.round(40 + 140 * (n - 1) / LEVELS.length) };
+  return { n, demo, ground, sheets: Object.fromEntries(names.map((k, i) => [k, sheets[i]])), all, W: BOARD.W, H: BOARD.H, target: { box: boxOf(mine), others: others.map(boxOf) }, extras: LEVELS[n - 1][2].map(([i, name]) => ({ p: all0[i], name, box: boxOf(all0[i]) })), par: Math.round(60 + 180 * (n - 1) / LEVELS.length) };
 }
 function draw() {
   frame = 0; if (!sc) return;
   const k = cam.z * dpr;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = '#17151a'; ctx.fillRect(0, 0, view.width, view.height);
+  ctx.fillStyle = '#bfe6f5'; ctx.fillRect(0, 0, view.width, view.height);
   ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k); ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(sc.ground, 0, 0, sc.W, sc.H);
   const R = cam.x + vw / cam.z, B = cam.y + vh / cam.z, seen = sc.all.filter(p => p.x < R && p.x + p.w > cam.x && p.y < B && p.y + p.h * 1.1 > cam.y);
@@ -75,6 +76,7 @@ function draw() {
   ctx.restore();
   ctx.lineCap = 'round';
   for (const m of misses) { const s = 9 / cam.z; for (const [c, w] of [['#fff', 8], ['#e0322d', 4]]) { ctx.strokeStyle = c; ctx.lineWidth = w / cam.z; ctx.beginPath(); ctx.moveTo(m.x - s, m.y - s); ctx.lineTo(m.x + s, m.y + s); ctx.moveTo(m.x + s, m.y - s); ctx.lineTo(m.x - s, m.y + s); ctx.stroke(); } }
+  for (const e of ticks) { const [x, y, w, h] = e.box; ctx.strokeStyle = '#211c26'; ctx.lineWidth = 9 / cam.z; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w * .62, h * .62, 0, 0, 7); ctx.stroke(); ctx.strokeStyle = '#8be36b'; ctx.lineWidth = 5 / cam.z; ctx.stroke(); }
   if (ring) {
     ctx.fillStyle = 'rgba(43,34,51,.62)'; ctx.beginPath(); ctx.rect(cam.x - 9, cam.y - 9, vw / cam.z + 18, vh / cam.z + 18); ctx.moveTo(ring.x + ring.r, ring.y); ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2); ctx.fill('evenodd');
     ctx.strokeStyle = '#ffcf3f'; ctx.lineWidth = 6 / cam.z; ctx.beginPath(); ctx.arc(ring.x, ring.y, ring.r, 0, 7); ctx.stroke();
@@ -94,10 +96,27 @@ function zoomAt(px, py, f) {
 }
 function flyTo(x, y, z) {
   z = Math.min(maxZ(), Math.max(minZ(), z));
-  const to = { x: x - vw / z / 2, y: y - vh * (mode === 'won' ? .33 : .4) / z, z }, from = { ...cam }, t0 = performance.now(), ms = calm ? 1 : 650;
+  const to = { x: x - vw / z / 2, y: y - vh * (mode === 'won' ? .28 : .4) / z, z }, from = { ...cam }, t0 = performance.now(), ms = calm ? 1 : 650;
   anim = now => { const t = Math.min(1, (now - t0) / ms), e = 1 - (1 - t) ** 3; for (const k of ['x', 'y', 'z']) cam[k] = from[k] + (to[k] - from[k]) * e; clampCam(); if (t === 1) anim = null; else requestAnimationFrame(n => anim && anim(n)); draw(); };
   requestAnimationFrame(n => anim && anim(n));
 }
+
+/* ---------- rewards ---------- */
+const CHAPTERS = ['First walk', 'Wet nose', 'Good sniffs', 'Off the leash', 'Muddy paws', 'Big bark', 'Lost ball', 'Squirrel!', 'Long walk', 'Dog park', 'Hot trail', 'Needle in a haystack', 'Eagle eyes', 'Nearly impossible', 'Top dog'], SIZE = 16;
+const RANKS = [[0, 'Puppy'], [9, 'Sniffer'], [30, 'Tracker'], [75, 'Scout'], [150, 'Detective'], [270, 'Bloodhound'], [420, 'Master finder'], [LEVELS.length * 3, 'Legend']];
+const allStars = () => LEVELS.reduce((t, _, i) => t + starsOf(i + 1), 0), allFound = () => LEVELS.filter((_, i) => starsOf(i + 1)).length;
+const extrasOf = n => save.extras[n] || [], allExtras = () => Object.values(save.extras).reduce((t, e) => t + e.length, 0);
+const chapterDone = c => Array.from({ length: SIZE }, (_, i) => c * SIZE + i + 1).every(n => n > LEVELS.length || starsOf(n));
+const BADGES = [
+  ['first', 'First find', 'Find my dog once', () => allFound() > 0], ['ten', 'Ten out of ten', 'Find him on 10 pages', () => allFound() >= 10], ['fifty', 'Half a hundred', 'Find him on 50 pages', () => allFound() >= 50], ['all', 'Every single page', `Find him on all ${LEVELS.length} pages`, () => allFound() >= LEVELS.length],
+  ['fast', 'Quick nose', 'Find him in under 15 seconds', w => w && w.time < 15], ['clean', 'Steady paws', '5 pages in a row with no wrong tap', () => save.clean >= 5], ['three', 'Clean sweep', 'Find all 3 extras on a page', () => Object.values(save.extras).some(e => e.length > 2)], ['collector', 'Collector', 'Find 50 extras', () => allExtras() >= 50], ['hoarder', 'Bone hoarder', 'Save up 300 bones', () => save.bones >= 300],
+  ['chapter', 'Chapter closed', 'Finish a whole chapter', () => CHAPTERS.some((_, c) => chapterDone(c))], ['days', 'Daily walk', "Find him on today's page 3 days in a row", () => save.daily.streak >= 3], ['week', 'Walk all week', "Find him on today's page 7 days in a row", () => save.daily.streak >= 7],
+];
+function award(w) { const fresh = BADGES.filter(([id, , , ok]) => !save.badges[id] && ok(w)); for (const [id] of fresh) save.badges[id] = 1; return fresh.map(b => b[1]); }
+const dayOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const daily = () => { const d = new Date(), y = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1), i = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); return { day: dayOf(d), before: dayOf(y), n: 20 + i * 67 % (LEVELS.length - 60) }; };
+const bonesUi = () => { for (const e of document.querySelectorAll('[data-bones]')) e.textContent = `${save.bones} ${save.bones === 1 ? 'bone' : 'bones'}`; };
+function stamp(cv, sheet, [x, y, w, h]) { const W = cv.width = cv.clientWidth * 2 || 120, H = cv.height = cv.clientHeight * 2 || 110, k = Math.min((W - 8) / w, (H - 8) / h), c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(sheet, x, y, w, h, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k); }
 
 /* ---------- play ---------- */
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -105,80 +124,132 @@ let sayTimer = 0;
 function say(t, ms = 2600) { $('say').textContent = t; clearTimeout(sayTimer); if (t) sayTimer = setTimeout(() => { $('say').textContent = ''; }, ms); }
 function show(m) {
   mode = m;
-  $('home').hidden = m !== 'home'; $('levels').hidden = m !== 'levels'; $('won').hidden = m !== 'won';
-  $('bar').hidden = $('tools').hidden = m !== 'play' && m !== 'won'; $('hint').hidden = m === 'won';
-  view.inert = m === 'home' || m === 'levels';
+  $('home').hidden = m !== 'home'; $('levels').hidden = m !== 'levels'; $('badges').hidden = m !== 'badges'; $('won').hidden = m !== 'won'; $('meet').hidden = true;
+  $('bar').hidden = m !== 'play' && m !== 'won'; $('tools').hidden = $('extras').hidden = m !== 'play'; $('hint').hidden = m === 'won'; $('clock').hidden = !save.timer;
+  view.inert = m !== 'play' && m !== 'won'; bonesUi();
 }
 function home() {
-  show('home'); say(''); anim = null; misses = []; ring = null;
-  const n = reached(); $('play').textContent = `Play level ${n}`;
+  show('home'); say(''); anim = null; misses = []; ticks = []; ring = null;
+  const n = reached(), stars = allStars(), r = RANKS.filter(x => stars >= x[0]).length - 1, up = RANKS[r + 1], d = daily(), did = save.daily.day === d.day, run = did || save.daily.day === d.before ? save.daily.streak : 0;
+  $('play').textContent = starsOf(n) ? 'Play again' : `Play level ${n}`;
+  $('dailyText').textContent = did ? `Done! ${run} ${run > 1 ? 'days' : 'day'} in a row. New one tomorrow` : run ? `Keep your ${run}-day streak: 30 bones` : 'A new one every day, worth 30 bones';
+  $('rankName').textContent = RANKS[r][1]; $('rankNext').textContent = up ? `${up[0] - stars} more ${up[0] - stars > 1 ? 'stars' : 'star'} to ${up[1]}` : 'Top rank'; $('rankBar').style.width = up ? `${100 * (stars - RANKS[r][0]) / (up[0] - RANKS[r][0])}%` : '100%';
   sc = null; const mine = ++turn;
   load(n, true).then(p => { if (mine !== turn) return; sc = p; cam.z = minZ(); cam.x = (sc.W - vw / cam.z) / 2; cam.y = 0; clampCam(); draw(); }, () => {});
 }
-function start(n) {
-  level = n; const mine = ++turn, q = LEVELS[n - 1];
-  show('play'); $('lvl').textContent = `Level ${n}`; $('title').textContent = WORLDS[q[0]]; $('clock').textContent = '0:00';
-  $('hint').textContent = 'Hint'; $('hint').disabled = false; say('Loading the picture…', 60000);
-  time = wrong = hints = 0; misses = []; ring = null; anim = null;
-  sc = null; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#17151a'; ctx.fillRect(0, 0, view.width, view.height);
+function hintUi() { const cost = [0, 10, 20][hints]; $('hintText').textContent = done ? 'Done' : 'Hint'; $('price').textContent = done ? '' : hints > 2 ? 'none left' : cost ? `${cost} bones` : 'free'; $('hint').disabled = !done && hints > 2; $('hint').classList.remove('call'); }
+function extrasUi() {
+  $('extras').replaceChildren(...sc.extras.map((e, i) => { const d = document.createElement('div'), c = document.createElement('canvas'); d.className = got.includes(i) ? 'got' : ''; d.append(c, e.name); d.setAttribute('aria-label', `${e.name}${got.includes(i) ? ', found' : ''}`); requestAnimationFrame(() => sc && stamp(c, sc.sheets[e.p.sheet], e.p.cut)); return d; }));
+}
+function start(n, isDaily = false) {
+  level = n; today = isDaily; done = false; const mine = ++turn, q = LEVELS[n - 1];
+  show('play'); $('lvl').textContent = isDaily ? "Today's page" : `Level ${n}`; $('title').textContent = WORLDS[q[0]]; $('clock').textContent = '0:00';
+  time = wrong = hints = quiet = 0; misses = []; ticks = []; got = []; ring = null; anim = null; hintUi(); say('Loading the picture…', 60000); $('extras').replaceChildren();
+  sc = null; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#bfe6f5'; ctx.fillRect(0, 0, view.width, view.height);
   load(n).then(p => { if (mine !== turn) return;
-    sc = p; cam.z = minZ(); cam.x = (sc.W - vw / cam.z) / 2; cam.y = -topPad() / cam.z; clampCam(); draw(); last = performance.now(); view.focus({ preventScroll: true });
-    say(n === 1 ? 'Drag to look around, pinch to zoom, tap the dog' : '', 5000);
+    sc = p; cam.z = minZ(); cam.x = (sc.W - vw / cam.z) / 2; cam.y = -topPad() / cam.z; clampCam(); draw(); last = performance.now(); view.focus({ preventScroll: true }); extrasUi();
+    if (!save.met) meet(); else say(n < 4 && !isDaily ? 'Tap my dog when you see him' : '', 4000);
     if (n < LEVELS.length) for (const k of [`${worldOf(n + 1)}-ground`, worldOf(n + 1)]) art(k).catch(() => {});
   }, () => { if (mine === turn) say('This picture did not load. Check the connection, then open the level again.', 60000); });
 }
+function meet() {
+  say(''); $('how').textContent = matchMedia('(pointer: coarse)').matches ? 'Drag to look around. Pinch to zoom. Tap him when you see him.' : 'Drag to look around. Scroll to zoom. Click him when you see him.';
+  $('meet').hidden = false; $('fakes').replaceChildren(...BOARD.FAKES.map(i => { const c = document.createElement('canvas'), [, ...cut] = SPRITES[i]; requestAnimationFrame(() => sc && stamp(c, sc.sheets.dogs, cut)); return c; })); $('meetOk').focus({ preventScroll: true });
+}
 setInterval(() => { // the clock stops while the page is hidden
   const now = performance.now();
-  if (mode === 'play' && sc && !sc.demo && sc.n === level && !document.hidden) { time += Math.min(1, (now - last) / 1000); $('clock').textContent = clock(time); }
+  if (mode === 'play' && sc && !sc.demo && sc.n === level && !document.hidden && $('meet').hidden && !done) {
+    const dt = Math.min(1, (now - last) / 1000); time += dt; quiet += dt; $('clock').textContent = clock(time);
+    if (quiet > 75 && !hints) { quiet = -1e9; $('hint').classList.add('call'); say('Stuck? Your first hint is free', 5000); }
+  }
   last = now;
 }, 250);
+const NAMES = ['Waffles', 'Biscuit', 'Pickles', 'Sir Barks', 'Noodle', 'Mochi', 'Gravy', 'Peanut', 'Tofu', 'Captain', 'Muffin', 'Bagel'];
 function tap(px, py) {
-  if (mode !== 'play' || !sc || sc.demo || sc.n !== level) return;
+  if (mode !== 'play' || !sc || sc.demo || sc.n !== level || !$('meet').hidden) return;
   const x = cam.x + px / cam.z, y = cam.y + py / cam.z;
-  if (y < 0) return;
+  if (y < 0 || y > sc.H) return;
   // How far the tap is from a dog's box: 0 inside it. The nearest dog wins, so a tap on a lookalike beside mine does not count.
   const off = ([bx, by, bw, bh]) => Math.hypot(Math.max(bx - x, 0, x - bx - bw), Math.max(by - y, 0, y - by - bh)), slack = Math.max(4, 12 / cam.z);
   const mine = off(sc.target.box), other = Math.min(Infinity, ...sc.target.others.map(off));
-  if (mine <= slack && (mine === 0 || mine <= other)) return win();
-  wrong++; time += 5; misses.push({ x, y }); if (misses.length > 12) misses.shift();
-  say(other <= slack ? 'A lookalike! Not my dog. 5 seconds added' : 'Not here. 5 seconds added'); paint();
+  if (!done && mine <= slack && (mine === 0 || mine <= other)) return win();
+  const i = sc.extras.findIndex((e, i) => !got.includes(i) && off(e.box) <= slack / 2);
+  if (i >= 0) return pick(i);
+  if (done) return;
+  wrong++; time += 5; misses.push({ x, y }); if (misses.length > 12) misses.shift(); sound([[180, 0, .12], [130, .1, .16]], 'triangle');
+  say(other <= slack ? `That's ${NAMES[Math.floor(x + y) % NAMES.length]}, not my dog!${save.timer ? ' 5 seconds added' : ''}` : `Not here.${save.timer ? ' 5 seconds added' : ''}`); paint();
+}
+function pick(i) {
+  got.push(i); ticks.push(sc.extras[i]); const old = extrasOf(level), first = !old.includes(i);
+  if (first) { save.extras[level] = [...old, i]; save.bones += 5; } const fresh = award(); keep(); extrasUi(); paint();
+  sound([[660, 0, .1], [880, .09, .1], [1175, .18, .16]]);
+  say(`Found the ${sc.extras[i].name}!${first ? ' 5 bones' : ''}${fresh.length ? ` New badge: ${fresh.join(', ')}` : ''}`);
 }
 function hint() {
+  if (done) return finish();
   if (mode !== 'play' || !sc || sc.demo || sc.n !== level || hints > 2) return;
-  hints++; const [bx, by, bw, bh] = sc.target.box, big = Math.max(bw, bh), r = [Math.max(sc.W * .17, big * 1.5), Math.max(sc.W * .08, big), big * .75][hints - 1], a = Math.random() * 7, f = hints > 2 ? 0 : Math.random() * .6 * (r - big / 2);
+  const cost = [0, 10, 20][hints];
+  if (save.bones < cost) return say(`That hint costs ${cost} bones and you have ${save.bones}. Find the extras to earn more`, 4500);
+  save.bones -= cost; keep();
+  hints++; const [bx, by, bw, bh] = sc.target.box, big = Math.max(bw, bh), r = [Math.max(sc.W * .15, big * 1.5), Math.max(sc.W * .06, big), big * .75][hints - 1], a = Math.random() * 7, f = hints > 2 ? 0 : Math.random() * .6 * (r - big / 2);
   ring = { x: bx + bw / 2 + Math.cos(a) * f, y: by + bh / 2 + Math.sin(a) * f, r };
-  say(['Somewhere in this circle', 'Getting warmer', 'Right here!'][hints - 1]);
-  $('hint').textContent = hints < 3 ? 'Hint ' + (hints + 1) : 'Hint'; $('hint').disabled = hints > 2;
+  say(['Somewhere in this circle', 'Getting warmer', 'Right here!'][hints - 1] + (cost ? `. ${save.bones} bones left` : '')); hintUi();
   flyTo(ring.x, ring.y, Math.min(vw, vh * .7) / (r * 2.3));
 }
 const STAR = c => `<svg viewBox="0 0 24 24" class="${c}"><path d="M12 2.500l3 6.300 6.800.9-5 4.800 1.300 6.900L12 18l-6.100 3.400 1.300-6.900-5-4.800 6.800-.9z"/></svg>`;
+let result = null;
 function win() {
-  const byTime = time <= sc.par ? 3 : time <= sc.par * 2.5 ? 2 : 1, stars = Math.max(1, byTime - hints);
-  save.stars[level] = Math.max(starsOf(level), stars); keep();
-  const [bx, by, bw, bh] = sc.target.box, r = Math.max(bw, bh) * .72; misses = []; ring = { x: bx + bw / 2, y: by + bh / 2, r }; show('won'); say(''); bark();
+  const base = !save.timer ? (wrong < 3 ? 3 : 2) : time <= sc.par ? 3 : time <= sc.par * 2.5 ? 2 : 1, stars = Math.max(1, base - hints), before = starsOf(level), c = Math.floor((level - 1) / SIZE); let earned = 0, closed = false;
+  if (today) { const d = daily(); if (save.daily.day !== d.day) { earned = 30; save.daily = { day: d.day, streak: save.daily.day === d.before ? save.daily.streak + 1 : 1 }; } }
+  else { const was = chapterDone(c); earned = (before ? 0 : 10) + 5 * Math.max(0, stars - before); save.stars[level] = Math.max(before, stars); closed = !was && chapterDone(c); if (closed) earned += 50; }
+  save.clean = wrong ? 0 : save.clean + 1; save.bones += earned;
+  result = { stars, earned, closed, chapter: CHAPTERS[c], badges: award({ time }) }; keep(); done = true;
+  sound([[523, .35, .14], [659, .47, .14], [784, .59, .14], [1047, .71, .3]]); bark(); party(); finish();
+}
+function finish() {
+  const { stars, earned, closed, chapter, badges } = result, [bx, by, bw, bh] = sc.target.box, r = Math.max(bw, bh) * .72, left = sc.extras.length - got.length;
+  misses = []; ring = { x: bx + bw / 2, y: by + bh / 2, r }; show('won'); say('');
   $('stars').innerHTML = [1, 2, 3].map(i => STAR(i <= stars ? 'got' : '')).join(''); $('stars').setAttribute('aria-label', `${stars} of 3 stars`);
-  $('wonText').textContent = `${clock(time)}${wrong ? `, with ${wrong} wrong ${wrong > 1 ? 'taps' : 'tap'}` : ''}${hints ? `, ${hints} ${hints > 1 ? 'hints' : 'hint'}` : ''}. ${stars === 3 ? 'Full marks!' : hints ? 'Fewer hints earn more stars.' : `Three stars takes ${clock(sc.par)} or less.`}`;
-  $('next').textContent = level < LEVELS.length ? 'Next level' : 'All levels';
-  flyTo(ring.x, ring.y, Math.min(vw, vh * .5) / (r * 2.6)); $('next').focus({ preventScroll: true });
+  $('wonText').textContent = [save.timer ? clock(time) : '', wrong ? `${wrong} wrong ${wrong > 1 ? 'taps' : 'tap'}` : 'no wrong taps', hints ? `${hints} ${hints > 1 ? 'hints' : 'hint'}` : ''].filter(Boolean).join(', ').replace(/^n/, 'N') + (stars < 3 && save.timer && !hints ? `. Three stars takes ${clock(sc.par)} or less` : '');
+  $('earned').textContent = `+${earned}`; $('extraText').textContent = `${got.length} of ${sc.extras.length} extras`; $('more').hidden = !left; $('more').textContent = `Find ${left} more`;
+  const news = [closed ? `Chapter finished: ${chapter}! 50 extra bones` : '', badges.length ? `New ${badges.length > 1 ? 'badges' : 'badge'}: ${badges.join(', ')}` : ''].filter(Boolean).join('. '); $('newBadge').hidden = !news; $('newBadge').textContent = news;
+  $('next').textContent = today ? 'Back to my levels' : level < LEVELS.length ? 'Next level' : 'All levels';
+  flyTo(ring.x, ring.y, Math.min(vw, vh * .5) / (r * 2.8)); $('next').focus({ preventScroll: true });
+}
+function hunt() { show('play'); ring = null; hintUi(); extrasUi(); say('Find the extras, then press Done', 3500); flyTo(sc.W / 2, sc.H / 2, minZ()); }
+function party() {
+  if (calm) return;
+  for (let i = 0; i < 44; i++) { const b = document.createElement('i'); b.className = 'bit'; b.style.cssText = `left:${50 + (Math.random() - .5) * 30}%;top:34%;background:${['#e0322d', '#ffd23f', '#3f9b2f', '#2f86d6', '#fff'][i % 5]}`; document.body.append(b);
+    const x = (Math.random() - .5) * vw * .9, y = -Math.random() * vh * .35; b.animate([{ transform: 'none' }, { transform: `translate(${x * .7}px,${y}px) rotate(${Math.random() * 500}deg)`, offset: .35, easing: 'ease-in' }, { transform: `translate(${x}px,${vh * .8}px) rotate(${Math.random() * 1200}deg)` }], { duration: 1500 + Math.random() * 1100, easing: 'ease-out' }).onfinish = () => b.remove(); }
 }
 let audio;
+const wake = () => { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); };
+function sound(notes, type = 'square') {
+  if (!save.sound) return;
+  try { wake(); for (const [hz, at, len] of notes) { const t = audio.currentTime + at, o = audio.createOscillator(), g = audio.createGain(); o.type = type; o.frequency.value = hz; g.gain.setValueAtTime(type === 'square' ? .06 : .2, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len); } } catch {}
+}
 function bark() {
   if (!save.sound) return;
   try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
-    for (const at of [.05, .3]) { const t = audio.currentTime + at, o = audio.createOscillator(), g = audio.createGain(), f = audio.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(620, t + .04); o.frequency.exponentialRampToValueAtTime(190, t + .16); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.2; g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.5, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .18); o.connect(f).connect(g).connect(audio.destination); o.start(t); o.stop(t + .2); }
+    wake();
+    for (const at of [.02, .2]) { const t = audio.currentTime + at, o = audio.createOscillator(), g = audio.createGain(), f = audio.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(620, t + .04); o.frequency.exponentialRampToValueAtTime(190, t + .16); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.2; g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.5, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .18); o.connect(f).connect(g).connect(audio.destination); o.start(t); o.stop(t + .2); }
   } catch {}
 }
 function levels() {
-  show('levels'); const top = reached(); let total = 0;
-  $('grid').innerHTML = Array.from({ length: LEVELS.length }, (_, i) => { const n = i + 1, s = starsOf(n); total += s; return `<button data-n="${n}" ${n > top ? 'disabled' : ''} class="${n === top ? 'now' : ''}" aria-label="Level ${n}, ${n > top ? 'locked' : s ? s + ' of 3 stars' : 'not found yet'}">${n}<small>${'★'.repeat(s)}</small></button>`; }).join('');
-  $('total').textContent = `${total} of ${LEVELS.length * 3} stars`; $('levels').scrollTop = 0;
-  const b = $('grid').children[top - 1]; if (top > 30) b.scrollIntoView({ block: 'center' });
+  show('levels'); const now = reached(), open = now + 2; // two pages ahead stay open, so nobody gets stuck
+  $('grid').innerHTML = CHAPTERS.map((name, c) => { const ns = Array.from({ length: SIZE }, (_, i) => c * SIZE + i + 1).filter(n => n <= LEVELS.length), sum = ns.reduce((t, n) => t + starsOf(n), 0);
+    return `<section class="card chapter ${ns[0] > open ? 'shut' : ''}"><header><h3>${c + 1}. ${name}</h3><span>${sum} of ${ns.length * 3} stars</span></header><div>${ns.map(n => { const s = starsOf(n); return `<button data-n="${n}" ${n > open && !s ? 'disabled' : ''} class="${n === now ? 'now' : ''}" aria-label="Level ${n}, ${WORLDS[LEVELS[n - 1][0]]}, ${s ? s + ' of 3 stars' : n > open ? 'locked' : 'not found yet'}">${n}<small>${'★'.repeat(s)}</small></button>`; }).join('')}</div></section>`; }).join('');
+  $('total').textContent = `${allStars()} of ${LEVELS.length * 3} stars`; $('levels').scrollTop = 0;
+  if (now > SIZE) $('grid').querySelector('.now')?.scrollIntoView({ block: 'center' });
+}
+function badges() {
+  show('badges'); award(); keep(); $('badgeTotal').textContent = `${Object.keys(save.badges).length} of ${BADGES.length}`;
+  $('shelf').innerHTML = BADGES.map(([id, name, how]) => `<article class="card ${save.badges[id] ? 'got' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 14l-2 8 6-3 6 3-2-8"/><circle cx="12" cy="9" r="7"/><path d="M9 9l2 2 4-4"/></svg><div><h3>${name}</h3><p>${how}${save.badges[id] ? '. Earned!' : ''}</p></div></article>`).join('');
 }
 
 /* ---------- controls ---------- */
 const down = new Map(); let moved = 0, pinch = 0;
-view.addEventListener('pointerdown', e => { if (mode !== 'play') return; view.setPointerCapture(e.pointerId); if (!down.size) moved = 0; anim = null; down.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (down.size > 1) { moved = 99; pinch = 0; } });
+view.addEventListener('pointerdown', e => { if (mode !== 'play' || !$('meet').hidden) return; view.setPointerCapture(e.pointerId); if (!down.size) moved = 0; anim = null; down.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (down.size > 1) { moved = 99; pinch = 0; } });
 view.addEventListener('pointermove', e => {
   const p = down.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y;
@@ -197,16 +268,18 @@ view.addEventListener('keydown', e => {
 });
 $('in').onclick = () => { if (mode === 'play') zoomAt(vw / 2, vh / 2, 1.5); };
 $('out').onclick = () => { if (mode === 'play') zoomAt(vw / 2, vh / 2, 1 / 1.5); };
-const soundUi = () => $('sound').setAttribute('aria-pressed', !!save.sound);
-$('sound').onclick = () => { save.sound = !save.sound; keep(); soundUi(); bark(); };
-$('play').onclick = () => start(reached());
-$('toLevels').onclick = levels; $('closeLevels').onclick = home; $('toHome').onclick = home;
-$('hint').onclick = hint; $('again').onclick = () => start(level);
-$('next').onclick = () => level < LEVELS.length ? start(level + 1) : levels();
+const togglesUi = () => { $('sound').setAttribute('aria-pressed', !!save.sound); $('sound2').setAttribute('aria-pressed', !!save.sound); $('timer').setAttribute('aria-pressed', !!save.timer); };
+$('sound').onclick = $('sound2').onclick = () => { save.sound = !save.sound; keep(); togglesUi(); bark(); };
+$('timer').onclick = () => { save.timer = !save.timer; keep(); togglesUi(); };
+$('play').onclick = () => start(reached()); $('daily').onclick = () => start(daily().n, true);
+$('toLevels').onclick = levels; $('toBadges').onclick = badges; $('toHome').onclick = home; for (const b of document.querySelectorAll('[data-home]')) b.onclick = home;
+$('meetOk').onclick = () => { save.met = true; keep(); $('meet').hidden = true; last = performance.now(); view.focus({ preventScroll: true }); };
+$('hint').onclick = hint; $('again').onclick = () => start(level, today); $('more').onclick = hunt;
+$('next').onclick = () => today ? home() : level < LEVELS.length ? start(level + 1) : levels();
 $('grid').onclick = e => { const b = e.target.closest('button'); if (b) start(Number(b.dataset.n)); };
 addEventListener('resize', resize);
 
-$('count').textContent = `${LEVELS.length} crowded cartoon pages in ${Object.keys(WORLDS).length} worlds, full of lookalikes. Find my dog on every one.`;
+$('count').textContent = `${LEVELS.length} packed pages, ${Object.keys(WORLDS).length} worlds, one very good hider.`;
 $('creditList').replaceChildren(...LOOKALIKES.map(c => { const li = document.createElement('li'), a = document.createElement('a'); a.href = c.page; a.textContent = c.title; li.append(a, ` by ${c.artist || 'unknown'}, ${c.licence}`); return li; }));
-soundUi(); resize(); home();
+togglesUi(); resize(); home();
 }

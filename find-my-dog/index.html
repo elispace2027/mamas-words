@@ -3,48 +3,70 @@
 <head>
 <meta charset="utf-8">
 <title>Find my dog</title>
-<meta name="claude:search" content="A cartoon hidden-picture game in the style of a seek-and-find book. The player drags and zooms around crowded drawn pages, such as a market, a funfair, a snow day and a castle, to find one dog among lookalike dogs, earning stars for speed. The pages get fuller and the dog better hidden as the levels go on.">
+<meta name="claude:search" content="A cartoon hidden-picture game in the style of a seek-and-find book. The player drags and zooms around packed drawn pages, such as a market, a funfair, a snow day and a castle, to find one dog among lookalikes, plus three extra things on each page. It has stars, bones to spend on hints, chapters, ranks, badges, a daily page and an optional timer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Figtree:wght@500;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="The picture. Drag or use the arrow keys to move, pinch or press plus and minus to zoom, tap the dog when you find it."></canvas>
 
 <section id="home">
-  <img class="hero" src="art/hero.webp" alt="Cartoon of my dog, black, gray and tan with a white muzzle, looking up">
-  <div>
+  <img class="hero" src="art/hero.webp" alt="Cartoon of my dog, black, gray and tan with a white muzzle">
+  <div class="card">
     <h1>Find my dog</h1>
     <p id="count"></p>
-    <div class="row"><button id="play" class="main">Play level 1</button><button id="toLevels">All levels</button></div>
+    <button id="play" class="main big">Play level 1</button>
+    <button id="daily"><span><b>Today's page</b><small id="dailyText"></small></span></button>
+    <div class="row two"><button id="toLevels">Levels</button><button id="toBadges">Badges</button></div>
+    <div id="rank"><b id="rankName"></b><span id="rankNext"></span><i class="track"><i id="rankBar"></i></i></div>
+    <div class="row small"><span class="bones"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M7.600 9.200a3 3 0 1 0-3.700 3.400 3 3 0 1 0 4.700 3.100l5.900-5.900a3 3 0 1 0 3.400-4.700 3 3 0 1 0-4.700 3.400z" transform="translate(1.200 1.200)"/></svg><b data-bones></b></span><button id="timer" aria-pressed="true">Timer</button><button id="sound2" aria-pressed="true">Sound</button></div>
   </div>
 </section>
 
 <header id="bar" hidden>
-  <button id="toHome" aria-label="Back to the start"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-  <img class="face" src="art/face.webp" alt="">
+  <button id="toHome" aria-label="Back to the start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <img class="face" src="art/face.webp" alt="My dog">
   <div id="what"><b id="lvl"></b><span id="title"></span></div>
   <output id="clock">0:00</output>
-  <button id="hint">Hint</button>
+  <button id="hint"><span id="hintText">Hint</span><small id="price"></small></button>
 </header>
-<div id="tools" hidden>
-  <button id="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-  <button id="out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-  <button id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path class="on" d="M16 9q3 3 0 6M18.500 6.500q5 5.500 0 11"/><path class="off" d="M16 9.500l5 5m0-5l-5 5"/></svg></button>
-</div>
 <p id="say" role="status"></p>
+<div id="extras" hidden aria-label="Also find these"></div>
+<div id="tools" hidden>
+  <button id="in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+  <button id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"/><path class="on" d="M16 9q3 3 0 6M18.500 6.500q5 5.500 0 11"/><path class="off" d="M16 9.500l5 5m0-5l-5 5"/></svg></button>
+</div>
 
-<section id="won" hidden aria-labelledby="wonTitle">
+<section id="won" class="card" hidden aria-labelledby="wonTitle">
   <div id="stars" role="img"></div>
   <h2 id="wonTitle">Found!</h2>
   <p id="wonText"></p>
-  <div class="row"><button id="next" class="main">Next level</button><button id="again">Play again</button></div>
+  <p class="earned"><span class="bones"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M7.600 9.200a3 3 0 1 0-3.700 3.400 3 3 0 1 0 4.700 3.100l5.900-5.900a3 3 0 1 0 3.400-4.700 3 3 0 1 0-4.700 3.400z" transform="translate(1.200 1.200)"/></svg><b id="earned"></b></span><span id="extraText"></span></p>
+  <p id="newBadge" hidden></p>
+  <button id="next" class="main big">Next level</button>
+  <div class="row two"><button id="more">Find the rest</button><button id="again">Play again</button></div>
 </section>
 
-<section id="levels" hidden aria-labelledby="levelsTitle">
-  <div class="top"><button id="closeLevels" aria-label="Close levels"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="levelsTitle">Levels</h2><span id="total"></span></div>
+<section id="meet" class="veil" hidden aria-labelledby="meetTitle"><div class="card">
+  <h2 id="meetTitle">This is my dog</h2>
+  <img src="art/hero.webp" alt="My dog: black and gray fur, tan eyebrows and legs, white muzzle">
+  <p><b>Black and gray, tan eyebrows, white muzzle.</b> He hides in the crowd, so you may only see his head.</p>
+  <div id="fakes"></div>
+  <p>These copy his pose, but the colors are wrong. Tapping one costs 5 seconds.</p>
+  <p id="how"></p>
+  <button id="meetOk" class="main big">Find him</button>
+</div></section>
+
+<section id="levels" class="page" hidden aria-labelledby="levelsTitle">
+  <div class="top"><button data-home aria-label="Close levels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="levelsTitle">Levels</h2><span id="total"></span></div>
   <div id="grid"></div>
   <details id="credits"><summary>Picture credits</summary><p>The lookalike dogs were drawn from Flickr photos under the <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0 licence</a>.</p><ul id="creditList"></ul></details>
+</section>
+<section id="badges" class="page" hidden aria-labelledby="badgesTitle">
+  <div class="top"><button data-home aria-label="Close badges"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="badgesTitle">Badges</h2><span id="badgeTotal"></span></div>
+  <div id="shelf"></div>
 </section>
 
 <script src="levels.js"></script>

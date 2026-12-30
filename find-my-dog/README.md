@@ -2,10 +2,12 @@
 
 A cartoon search-and-find game in the style of a seek-and-find book: one dog, hidden in crowded drawn pages among lookalike dogs. Works with touch, mouse and keyboard.
 
-- 240 pages in 16 worlds, such as a market, a funfair, a snow day and a castle; every page is different
-- The crowds get bigger, the lookalikes more numerous and the dog smaller and more hidden as the levels go on
-- Tapping a lookalike or a wrong spot adds 5 seconds
-- Stars for speed, three hints per level, progress saved in the browser
+- 240 pages in 16 worlds, in 15 chapters; every page is different, with streets of stalls, ponds, stages, pens and crowds
+- The crowds get bigger, the lookalikes more numerous and the dog better hidden as the levels go on
+- Three extra things to find on every page
+- Stars for each page, bones to spend on hints (the first hint is always free), ranks and badges
+- A daily page with a streak, and an optional timer
+- Progress is saved in the browser
 
 ## Files
 
