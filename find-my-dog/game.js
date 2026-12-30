@@ -29,7 +29,7 @@ const pictures = new Map();
 function picture(src) {
   if (!pictures.has(src)) {
     pictures.set(src, new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { pictures.delete(src); no(new Error(src)); }; i.src = src; }));
-    if (pictures.size > 10) pictures.delete(pictures.keys().next().value);
+    if (pictures.size > 16) pictures.delete(pictures.keys().next().value);
   }
   return pictures.get(src);
 }
